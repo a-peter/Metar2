@@ -345,12 +345,22 @@ function parse_metar(metar) {
     return metar_data;
 }
 
+// Shows or hides the widget. This must not wait for style(), which Flow does not always call.
+function setActive(active) {
+    this.widgetStore.active = active;
+    if (!this.host_el) return;
+    if (active) {
+        this.host_el.classList.add('visible');
+    } else {
+        this.host_el.classList.remove('visible');
+    }
+}
+
 // Widget toggle function
 // Hides and shows the widget on each run() call
 run(() => {
     if (this.widgetStore.active) {
-        this.host_el.classList.remove('visible');
-        this.widgetStore.active = false;
+        setActive.call(this, false);
     } else {
         if (!this.icao) {
             // Center the search bar instead of opening it at the mouse cursor,
@@ -358,8 +368,7 @@ run(() => {
             this.$api.variables.set('L:P42_FLOW_SET_OTTO_CENTERED', 'number', 1);
             // this.$api.command.open_search();
         } else {
-            this.host_el.classList.add('visible');
-            this.widgetStore.active = true;
+            setActive.call(this, true);
         }
     }
 });
@@ -427,7 +436,7 @@ function getMETAR(metar_raw, result, callback) {
 
     try {
         if (this.widgetStore.showWidgetAfterMetarFetch) {
-            this.widgetStore.active = true; // show widget
+            setActive.call(this, true);
         }
         doRender.call(this, this.metar);
     } catch (e) {
@@ -675,13 +684,7 @@ search(prefixes, (query, callback) => {
     
     if (['-', '+', '*'].indexOf(data[1]) > -1) {
         xmetar_result_show_hide.execute = () => {
-            if (data[1] === '*') {
-                this.widgetStore.active = !this.widgetStore.active;
-            } else if (data[1] === '-') {
-                this.widgetStore.active = false;
-            } else if (data[1] === '+') {
-                this.widgetStore.active = true;
-            }
+            setActive.call(this, data[1] === '*' ? !this.widgetStore.active : data[1] === '+');
             this.$api.datastore.export(this.widgetStore);
         }
         callback([xmetar_result_show_hide]);
@@ -828,14 +831,7 @@ info(() => {
 });
 
 style(() => { 
-    if (this.host_el) {
-        if (this.widgetStore.active) {
-            this.host_el.classList.add('visible');
-        }
-        else {
-            this.host_el.classList.remove('visible');
-        }
-    }
+    setActive.call(this, this.widgetStore.active);
     if (this.widgetStore.active) {
         return 'active';
     } else {
