@@ -5,3 +5,10 @@ With this command you can get METAR information for any airport in the sim. If t
 widget takes the one nearest to the airport.
 
 All data will be visualized inside a window of Flow Pro. There are Otto commands to show, hide and toggle the window.
+
+Planned or possible improvements are listed in [IDEAS.md](IDEAS.md).
+
+## License
+
+[MIT](LICENSE.md). METAR parsing is adapted from [metar-parser](https://github.com/fboes/metar-parser),
+Copyright (c) 2019 Frank Boës, which is published under the same license.
