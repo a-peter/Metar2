@@ -695,7 +695,7 @@ search(prefixes, (query, callback) => {
             console.log('Found ' + airports.length + ' nearby airports');
             const filtered_airports =  airports
                 .filter(a => a.runways.length > 0)
-                .filter(a => a.runways.some(rwy => rwy.length >= this.widgetStore.minRwyLengthFt))
+                .filter(a => a.runways.some(rwy => meters2feet(rwy.length) >= this.widgetStore.minRwyLengthFt))
                 .slice(0, this.widgetStore.maxAirportCount);
             if (filtered_airports.length == 0) {
                 xmetar_result_airports.subtext = '<p>No nearby airports found with runways longer than ' + this.widgetStore.minRwyLengthFt + ' ft.</p>';
@@ -718,7 +718,7 @@ search(prefixes, (query, callback) => {
                 results.push({
                     uid: xmetar_result_uid + '_airport_' + airport.icao,
                     label: airport.icao + ' (' + airport.name + ')',
-                    subtext: 'Distance: ' + Math.round(distance_m.nauticalMiles) + ' mi, Bearing: ' + Math.round(bearing_deg) + '° ' + bearing_compass + ', RWY ' + longest_runway.primaryName + '-' + longest_runway.secondaryName + ': ' + Math.round(longest_runway.length) + ' ft',
+                    subtext: 'Distance: ' + Math.round(distance_m.nauticalMiles) + ' mi, Bearing: ' + Math.round(bearing_deg) + '° ' + bearing_compass + ', RWY ' + longest_runway.primaryName + '-' + longest_runway.secondaryName + ': ' + Math.round(meters2feet(longest_runway.length)) + ' ft',
                     execute: () => {
                         this.mode = metar_mode.airport;
                         this.airport = airport;
