@@ -202,12 +202,15 @@
     padding-right: 6px;
 }
 
-/* The explanation of the METAR needs the full width */
+/* The explanation of the METAR needs the full width.
+   Its headings differ from the data in colour (same gold as in xMetarEFB) and size. */
 #Ape42_xmetar .xmetar-heading {
     width: 100%;
     margin-bottom: 2px;
     padding: 2px 0;
-    border-bottom: 1px solid #aaa;
+    border-bottom: 1px solid #ffc861;
+    color: #ffc861;
+    font-size: 15px;
     font-weight: bold;
 }
 
