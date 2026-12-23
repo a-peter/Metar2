@@ -51,43 +51,653 @@ this.widgetStore = {
     detailsOpen: true,
     frequenciesOpen: false,
     hud: false,
+    english: false,
 };
 this.$api.datastore.import(this.widgetStore);
 this.widgetStore.active = false; // Always start hidden — METAR data is not persisted between sessions
 
+// All texts. Keys and words are those of the EFB app xMetarEFB, except for "widget", "search", "summary" and "setting".
+// English is the template: it defines all keys and stands in for missing translations.
+const TEXTS = {
+    en: {
+        'button.densityAltitudeOn': 'DA on',
+        'button.densityAltitudeOff': 'DA off',
+        'status.noAirport': 'No airport found for ICAO code {ident}.',
+        'status.otherStation': 'No METAR for {ident}, using {station}.',
+        'status.positionStation': 'METAR for current position, using {station}.',
+        'status.noNearby': 'No nearby airports with runways of at least {length} ft.',
+        'title.near': 'Near {airport}',
+        'heading.current': 'Current weather',
+        'heading.supplementary': 'Supplementary information',
+        'heading.remarks': 'Remarks',
+        'heading.frequencies': 'Frequencies',
+        'details.none': 'No weather or clouds reported',
+        'label.observed': 'Observed',
+        'label.wind': 'Wind',
+        'label.visibility': 'Visibility',
+        'label.clouds': 'Clouds',
+        'label.temperature': 'Temp / Dew',
+        'label.humidity': 'Humidity',
+        'label.qnh': 'QNH',
+        'label.elevation': 'Elevation',
+        'label.densityAltitude': 'Density alt.',
+        'value.observed': '{time} (day {day})',
+        'wind.calm': 'calm',
+        'wind.variable': 'variable',
+        'wind.gusts': 'gusts {speed} kt',
+        'diagram.noWind': 'No Wind',
+        'diagram.cloudsAbove': 'Clouds above {height} ft',
+        'list.and': '{list} and {last}',
+        'weather.light': 'light {weather}',
+        'weather.heavy': 'heavy {weather}',
+        'weather.vicinity': '{weather} in the vicinity',
+        'weather.recent': 'recent {weather}',
+        'weather.thunderstormWith': 'thunderstorm with {weather}',
+        'weather.showersOf': '{showers} of {weather}',
+        'weather.DZ': 'drizzle',
+        'weather.RA': 'rain',
+        'weather.SN': 'snow',
+        'weather.SG': 'snow grains',
+        'weather.IC': 'ice crystals',
+        'weather.PL': 'ice pellets',
+        'weather.GR': 'hail',
+        'weather.GS': 'small hail or snow pellets',
+        'weather.UP': 'unknown precipitation',
+        'weather.BR': 'mist',
+        'weather.FG': 'fog',
+        'weather.FU': 'smoke',
+        'weather.VA': 'volcanic ash',
+        'weather.DU': 'widespread dust',
+        'weather.SA': 'sand',
+        'weather.HZ': 'haze',
+        'weather.PY': 'spray',
+        'weather.PO': 'dust or sand whirls',
+        'weather.SQ': 'squalls',
+        'weather.FC': 'funnel cloud or tornado',
+        'weather.SS': 'sandstorm',
+        'weather.DS': 'duststorm',
+        'weather.SH': 'showers',
+        'weather.TS': 'thunderstorm',
+        'weather.MIFG': 'shallow fog',
+        'weather.PRFG': 'partial fog',
+        'weather.BCFG': 'patches of fog',
+        'weather.FZFG': 'freezing fog',
+        'weather.FZDZ': 'freezing drizzle',
+        'weather.FZRA': 'freezing rain',
+        'weather.FZUP': 'unknown freezing precipitation',
+        'weather.DRSN': 'low drifting snow',
+        'weather.DRSA': 'low drifting sand',
+        'weather.DRDU': 'low drifting dust',
+        'weather.BLSN': 'blowing snow',
+        'weather.BLSA': 'blowing sand',
+        'weather.BLDU': 'blowing dust',
+        'weather.BLPY': 'blowing spray',
+        'weather.light.DZ': 'light drizzle',
+        'weather.moderate.DZ': 'moderate drizzle',
+        'weather.heavy.DZ': 'heavy drizzle',
+        'weather.light.RA': 'light rain',
+        'weather.moderate.RA': 'moderate rain',
+        'weather.heavy.RA': 'heavy rain',
+        'weather.light.SN': 'light snow',
+        'weather.moderate.SN': 'moderate snow',
+        'weather.heavy.SN': 'heavy snow',
+        'weather.light.SG': 'light snow grains',
+        'weather.moderate.SG': 'moderate snow grains',
+        'weather.heavy.SG': 'heavy snow grains',
+        'weather.light.PL': 'light ice pellets',
+        'weather.moderate.PL': 'moderate ice pellets',
+        'weather.heavy.PL': 'heavy ice pellets',
+        'weather.light.GR': 'light hail',
+        'weather.moderate.GR': 'moderate hail',
+        'weather.heavy.GR': 'heavy hail',
+        'weather.light.GS': 'light small hail or snow pellets',
+        'weather.moderate.GS': 'moderate small hail or snow pellets',
+        'weather.heavy.GS': 'heavy small hail or snow pellets',
+        'weather.moderate.SS': 'moderate sandstorm',
+        'weather.heavy.SS': 'heavy sandstorm',
+        'weather.moderate.DS': 'moderate duststorm',
+        'weather.heavy.DS': 'heavy duststorm',
+        'weather.heavy.FC': 'tornado or waterspout',
+        'weather.light.FZDZ': 'light freezing drizzle',
+        'weather.moderate.FZDZ': 'moderate freezing drizzle',
+        'weather.heavy.FZDZ': 'heavy freezing drizzle',
+        'weather.light.FZRA': 'light freezing rain',
+        'weather.moderate.FZRA': 'moderate freezing rain',
+        'weather.heavy.FZRA': 'heavy freezing rain',
+        'weather.light.SH': 'light showers',
+        'weather.moderate.SH': 'moderate showers',
+        'weather.heavy.SH': 'heavy showers',
+        'weather.light.SHRA': 'light showers of rain',
+        'weather.moderate.SHRA': 'moderate showers of rain',
+        'weather.heavy.SHRA': 'heavy showers of rain',
+        'weather.light.SHSN': 'light showers of snow',
+        'weather.moderate.SHSN': 'moderate showers of snow',
+        'weather.heavy.SHSN': 'heavy showers of snow',
+        'weather.light.SHGR': 'light showers of hail',
+        'weather.moderate.SHGR': 'moderate showers of hail',
+        'weather.heavy.SHGR': 'heavy showers of hail',
+        'weather.light.SHGS': 'light showers of small hail or snow pellets',
+        'weather.moderate.SHGS': 'moderate showers of small hail or snow pellets',
+        'weather.heavy.SHGS': 'heavy showers of small hail or snow pellets',
+        'cloud.FEW': 'few clouds (1-2/8)',
+        'cloud.SCT': 'scattered clouds (3-4/8)',
+        'cloud.BKN': 'broken clouds (5-7/8)',
+        'cloud.OVC': 'overcast (8/8)',
+        'cloud.unknownAmount': 'clouds of unknown amount',
+        'cloud.CB': 'cumulonimbus (thundercloud)',
+        'cloud.TCU': 'towering cumulus',
+        'cloud.at': '{clouds} at {height} ft above airfield',
+        'cloud.atUnknown': '{clouds} at unknown height',
+        'cloud.VV': 'sky obscured, vertical visibility {height} ft above airfield',
+        'cloud.noHeight': '{clouds}, height not reported or below the airfield',
+        'cloud.heightUnknown': '(height unknown)',
+        'rvr.range': 'runway visual range on runway {runway}: {range}',
+        'rvr.variable': '{from} to {to} {unit}, varying',
+        'rvr.U': 'increasing',
+        'rvr.D': 'decreasing',
+        'rvr.N': 'no change',
+        'fixed.CAVOK': 'visibility 10 km or more, no significant clouds or weather',
+        'fixed.NSW': 'no significant weather',
+        'fixed.NSC': 'no significant clouds',
+        'fixed.NCD': 'no clouds detected',
+        'fixed.SKC': 'sky clear',
+        'fixed.CLR': 'no clouds detected by the automatic station (USA: up to 12000 ft)',
+        'trend.TEMPO': 'Forecast (next 2 h), temporarily: {groups}',
+        'trend.BECMG': 'Forecast (next 2 h), becoming: {groups}',
+        'trend.NOSIG': 'Forecast (next 2 h): no significant changes',
+        'trend.FM': 'from {time}',
+        'trend.TL': 'until {time}',
+        'trend.AT': 'at {time}',
+        'trend.wind': 'wind {wind}',
+        'trend.visibility': 'visibility {visibility}',
+        'remark.weather': '{weather}: {details}',
+        'remark.began': 'began {time}',
+        'remark.ended': 'ended {time}',
+        'remark.timeUnknown': 'at unknown time',
+        'remark.to': 'to',
+        'remark.miles': '{miles} mi {direction}',
+        'remark.moving': 'moving {direction}',
+        'remark.movingLittle': 'hardly moving',
+        'remark.direction.N': 'north',
+        'remark.direction.NE': 'northeast',
+        'remark.direction.E': 'east',
+        'remark.direction.SE': 'southeast',
+        'remark.direction.S': 'south',
+        'remark.direction.SW': 'southwest',
+        'remark.direction.W': 'west',
+        'remark.direction.NW': 'northwest',
+        'remark.place.OHD': 'overhead',
+        'remark.place.VC': 'in the vicinity',
+        'remark.place.DSNT': 'distant (more than 10 mi)',
+        'remark.place.ALQDS': 'in all directions',
+        'remark.runway': 'runway {runway}',
+        'remark.TORNADO': 'tornado',
+        'remark.FUNNELCLOUD': 'funnel cloud',
+        'remark.WATERSPOUT': 'waterspout',
+        'remark.DUSTDEVIL': 'dust or sand whirl',
+        'remark.station1': 'automatic station, cannot tell rain from snow',
+        'remark.station2': 'automatic station, can tell rain from snow',
+        'remark.augmented': 'supplemented by an observer',
+        'remark.peakWind': 'peak wind {wind} at {time}',
+        'remark.windShift': 'wind shift at {time}',
+        'remark.windShiftFront': 'wind shift at {time}, front passage',
+        'remark.visibilityTWR': 'visibility from the tower {visibility}',
+        'remark.visibilitySFC': 'visibility at the surface {visibility}',
+        'remark.visibilityVariable': 'visibility varying between {from} and {to}',
+        'remark.visibilityAt': 'visibility {place}: {visibility}',
+        'remark.lightning': 'lightning',
+        'remark.lightning.OCNL': 'occasional',
+        'remark.lightning.FRQ': 'frequent',
+        'remark.lightning.CONS': 'continuous',
+        'remark.lightning.CG': 'cloud to ground',
+        'remark.lightning.IC': 'in cloud',
+        'remark.lightning.CC': 'cloud to cloud',
+        'remark.lightning.CA': 'cloud to air',
+        'remark.cloud.CB': 'cumulonimbus (thundercloud)',
+        'remark.cloud.TCU': 'towering cumulus',
+        'remark.cloud.CBMAM': 'cumulonimbus mammatus',
+        'remark.cloud.ACSL': 'standing lenticular altocumulus (mountain waves)',
+        'remark.cloud.SCSL': 'standing lenticular stratocumulus (mountain waves)',
+        'remark.cloud.CCSL': 'standing lenticular cirrocumulus (mountain waves)',
+        'remark.cloud.VIRGA': 'virga (precipitation not reaching the ground)',
+        'remark.hail': 'hailstones up to {size}',
+        'remark.hailSmaller': 'hailstones smaller than {size}',
+        'remark.ceilingVariable': 'ceiling varying between {from} and {to} ft above airfield',
+        'remark.ceilingAt': 'ceiling {place}: {height} ft above airfield',
+        'remark.obscuration': '{weather} at the surface, hides {eighths} of the sky',
+        'remark.obscurationAloft': '{weather} at {height} ft above airfield, hides {eighths} of the sky',
+        'remark.skyVariable': 'cloud cover varying: {from} to {to}',
+        'remark.skyVariableAt': 'cloud cover at {height} ft above airfield varying: {from} to {to}',
+        'remark.pressureRising': 'pressure rising rapidly',
+        'remark.pressureFalling': 'pressure falling rapidly',
+        'remark.seaLevelPressure': 'sea level pressure {pressure} hPa',
+        'remark.seaLevelPressureMissing': 'sea level pressure not available',
+        'remark.mishap': 'aircraft mishap',
+        'remark.noSpeci': 'no special reports between the regular ones',
+        'remark.snowIncreasing': 'snow increasing rapidly: {increase} in the last hour, {depth} on the ground',
+        'remark.temperature': 'temperature {temperature}, dew point missing',
+        'remark.temperatureDew': 'temperature {temperature}, dew point {dew}',
+        'remark.sensor.RVRNO': 'runway visual range not available',
+        'remark.sensor.PWINO': 'weather sensor not working',
+        'remark.sensor.PNO': 'rain gauge not working',
+        'remark.sensor.FZRANO': 'freezing rain sensor not working',
+        'remark.sensor.TSNO': 'lightning detection not working',
+        'remark.sensor.VISNO': 'second visibility sensor not working',
+        'remark.sensor.CHINO': 'second ceiling sensor not working',
+        'remark.maintenance': 'station needs maintenance',
+        'remark.pressureChange': 'pressure change in the last 3 h: {change} hPa',
+        'remark.cloudTypes': 'cloud types (WMO codes): low {low}, middle {middle}, high {high}',
+        'remark.amountUnknown': 'amount unknown',
+        'remark.trace': 'trace, not measurable',
+        'remark.precipitationHour': 'precipitation in the last hour: {amount}',
+        'remark.precipitation': 'precipitation in the last {hours} h: {amount}',
+        'remark.ice': 'ice accretion in the last {hours} h: {amount}',
+        'remark.snowDepth': 'snow depth {depth}',
+        'remark.snowWater': 'water content of the snow on the ground: {amount}',
+        'remark.sunshine': 'sunshine: {minutes} min',
+        'remark.temperatureDay': 'last 24 h: highest {max}, lowest {min}',
+        'remark.temperatureMax': 'highest temperature in the last 6 h: {temperature}',
+        'remark.temperatureMin': 'lowest temperature in the last 6 h: {temperature}',
+        'widget.noMetar': 'No METAR loaded',
+        'widget.preset': 'Weather preset is active, the METAR shows real weather.',
+        'widget.inAir': 'In Air',
+        'search.icao': 'Enter ICAO code to get METAR information',
+        'search.position': 'Get METAR close to current aircraft position',
+        'search.nearby': 'List nearby airports with distance and bearing',
+        'search.showHide': 'Shows, hides or toggles the xMETAR widget',
+        'search.airport': 'Distance: {distance} mi, Bearing: {bearing}, RWY {runway}: {length} ft',
+        'summary.station': 'Station: {station}',
+        'summary.time': 'Time: Day {day}, {time}Z ({local} local)',
+        'summary.wind': 'Wind: {wind}',
+        'summary.calm': 'Calm',
+        'summary.variable': 'Variable at {speed}kt',
+        'summary.direction': '{degrees}° at {speed}kt',
+        'summary.gusts': 'gusting {speed}kt',
+        'summary.visibility': 'Visibility: {visibility}',
+        'summary.height': 'Height',
+        'summary.percentage': 'Percentage',
+        'summary.unknown': 'unknown',
+        'summary.FEW': 'Few',
+        'summary.SCT': 'Scattered',
+        'summary.BKN': 'Broken',
+        'summary.OVC': 'Overcast',
+        'summary.VV': 'Vert. Visibility',
+        'summary.unknownAmount': 'Unknown amount',
+        'summary.temperature': 'Temp: {temperature}',
+        'summary.dew': 'Dew: {dew} / RH: {humidity}%',
+        'summary.elevation': 'Elev: {elevation} ft',
+        'summary.type': 'Type',
+        'summary.frequency': 'Frequency',
+        'setting.english.label': 'Always in English',
+        'setting.english.description': 'If enabled, the widget is in English, whatever the language of the simulator is.',
+        'setting.tempInCelsius.label': 'Temperature in °C',
+        'setting.tempInCelsius.description': 'Choose temperature units: C or F',
+        'setting.qnhInHpa.label': 'QNH in hPa',
+        'setting.qnhInHpa.description': 'Choose QNH units: hPa or inHg',
+        'setting.showDA.label': 'Show Density Altitude',
+        'setting.showDA.description': 'Show density altitude on the widget',
+        'setting.minRwyLengthFt.label': 'Minimum Runway Length (ft)',
+        'setting.minRwyLengthFt.description': 'Minimum length of runways to consider when listing nearby airports (in feet). Set to 0 to disable filtering. Accepts 0 to 5000 ft.',
+        'setting.maxAirportCount.label': 'Maximum Airport Count',
+        'setting.maxAirportCount.description': 'Maximum number of nearby airports to list when searching for nearby airports. Accepts 2 to 10.',
+        'setting.copyMetarToClipboard.label': 'Copy METAR',
+        'setting.copyMetarToClipboard.description': 'If enabled, the METAR string will be copied to clipboard when the widget is executed.',
+        'setting.keepOpen.label': 'Keep Otto',
+        'setting.keepOpen.description': 'If enabled, the search bar remain open after executing a search, displaying the METAR information.',
+        'setting.showWidgetAfterMetarFetch.label': 'Show widget',
+        'setting.showWidgetAfterMetarFetch.description': 'If enabled, the widget will be shown automatically after fetching METAR data.',
+    },
+    de: {
+        'button.densityAltitudeOn': 'DA ein',
+        'button.densityAltitudeOff': 'DA aus',
+        'status.noAirport': 'Kein Flughafen mit dem ICAO-Code {ident} gefunden.',
+        'status.otherStation': 'Kein METAR für {ident}, verwende {station}.',
+        'status.positionStation': 'METAR für die aktuelle Position, verwende {station}.',
+        'status.noNearby': 'Keine Flughäfen in der Umgebung mit Pisten ab {length} ft.',
+        'title.near': 'Nahe {airport}',
+        'heading.current': 'Aktuelles Wetter',
+        'heading.supplementary': 'Zusätzliche Informationen',
+        'heading.remarks': 'Anmerkungen',
+        'heading.frequencies': 'Frequenzen',
+        'details.none': 'Kein Wetter und keine Wolken gemeldet',
+        'label.observed': 'Beobachtet',
+        'label.wind': 'Wind',
+        'label.visibility': 'Sicht',
+        'label.clouds': 'Wolken',
+        'label.temperature': 'Temp / Tau',
+        'label.humidity': 'Feuchte',
+        'label.qnh': 'QNH',
+        'label.elevation': 'Platzhöhe',
+        'label.densityAltitude': 'Dichtehöhe',
+        'value.observed': '{time} (am {day}.)',
+        'wind.calm': 'windstill',
+        'wind.variable': 'variabel',
+        'wind.gusts': 'Böen {speed} kt',
+        'diagram.noWind': 'Windstill',
+        'diagram.cloudsAbove': 'Wolken über {height} ft',
+        'list.and': '{list} und {last}',
+        'weather.light': '{weather} (leicht)',
+        'weather.heavy': '{weather} (stark)',
+        'weather.vicinity': '{weather} in der Umgebung',
+        'weather.recent': 'kürzlich: {weather}',
+        'weather.thunderstormWith': 'Gewitter, {weather}',
+        'weather.showersOf': '{showers} ({weather})',
+        'weather.DZ': 'Sprühregen',
+        'weather.RA': 'Regen',
+        'weather.SN': 'Schnee',
+        'weather.SG': 'Schneegriesel',
+        'weather.IC': 'Eisnadeln',
+        'weather.PL': 'Eiskörner',
+        'weather.GR': 'Hagel',
+        'weather.GS': 'Frost- oder Reifgraupel',
+        'weather.UP': 'unbekannter Niederschlag',
+        'weather.BR': 'feuchter Dunst',
+        'weather.FG': 'Nebel',
+        'weather.FU': 'Rauch',
+        'weather.VA': 'Vulkanasche',
+        'weather.DU': 'verbreitet Staub',
+        'weather.SA': 'Sand',
+        'weather.HZ': 'trockener Dunst',
+        'weather.PY': 'Gischt',
+        'weather.PO': 'Staub- oder Sandwirbel',
+        'weather.SQ': 'markante Böen',
+        'weather.FC': 'Trichterwolke oder Tornado',
+        'weather.SS': 'Sandsturm',
+        'weather.DS': 'Staubsturm',
+        'weather.SH': 'Schauer',
+        'weather.TS': 'Gewitter',
+        'weather.MIFG': 'flacher Nebel',
+        'weather.PRFG': 'Nebel auf Teilen des Platzes',
+        'weather.BCFG': 'Nebelschwaden',
+        'weather.FZFG': 'gefrierender Nebel',
+        'weather.FZDZ': 'gefrierender Sprühregen',
+        'weather.FZRA': 'gefrierender Regen',
+        'weather.FZUP': 'unbekannter gefrierender Niederschlag',
+        'weather.DRSN': 'Schneefegen',
+        'weather.DRSA': 'Sandfegen',
+        'weather.DRDU': 'Staubfegen',
+        'weather.BLSN': 'Schneetreiben',
+        'weather.BLSA': 'Sandtreiben',
+        'weather.BLDU': 'Staubtreiben',
+        'weather.BLPY': 'verwehte Gischt',
+        'weather.light.DZ': 'leichter Sprühregen',
+        'weather.moderate.DZ': 'mäßiger Sprühregen',
+        'weather.heavy.DZ': 'starker Sprühregen',
+        'weather.light.RA': 'leichter Regen',
+        'weather.moderate.RA': 'mäßiger Regen',
+        'weather.heavy.RA': 'starker Regen',
+        'weather.light.SN': 'leichter Schneefall',
+        'weather.moderate.SN': 'mäßiger Schneefall',
+        'weather.heavy.SN': 'starker Schneefall',
+        'weather.light.SG': 'leichter Schneegriesel',
+        'weather.moderate.SG': 'mäßiger Schneegriesel',
+        'weather.heavy.SG': 'starker Schneegriesel',
+        'weather.light.PL': 'Eiskörner (leicht)',
+        'weather.moderate.PL': 'Eiskörner (mäßig)',
+        'weather.heavy.PL': 'Eiskörner (stark)',
+        'weather.light.GR': 'leichter Hagel',
+        'weather.moderate.GR': 'mäßiger Hagel',
+        'weather.heavy.GR': 'starker Hagel',
+        'weather.light.GS': 'leichter Frost- oder Reifgraupel',
+        'weather.moderate.GS': 'mäßiger Frost- oder Reifgraupel',
+        'weather.heavy.GS': 'starker Frost- oder Reifgraupel',
+        'weather.moderate.SS': 'mäßiger Sandsturm',
+        'weather.heavy.SS': 'starker Sandsturm',
+        'weather.moderate.DS': 'mäßiger Staubsturm',
+        'weather.heavy.DS': 'starker Staubsturm',
+        'weather.heavy.FC': 'Tornado oder Wasserhose',
+        'weather.light.FZDZ': 'leichter gefrierender Sprühregen',
+        'weather.moderate.FZDZ': 'mäßiger gefrierender Sprühregen',
+        'weather.heavy.FZDZ': 'starker gefrierender Sprühregen',
+        'weather.light.FZRA': 'leichter gefrierender Regen',
+        'weather.moderate.FZRA': 'mäßiger gefrierender Regen',
+        'weather.heavy.FZRA': 'starker gefrierender Regen',
+        'weather.light.SH': 'leichte Schauer',
+        'weather.moderate.SH': 'mäßige Schauer',
+        'weather.heavy.SH': 'starke Schauer',
+        'weather.light.SHRA': 'leichte Regenschauer',
+        'weather.moderate.SHRA': 'mäßige Regenschauer',
+        'weather.heavy.SHRA': 'starke Regenschauer',
+        'weather.light.SHSN': 'leichte Schneeschauer',
+        'weather.moderate.SHSN': 'mäßige Schneeschauer',
+        'weather.heavy.SHSN': 'starke Schneeschauer',
+        'weather.light.SHGR': 'leichte Hagelschauer',
+        'weather.moderate.SHGR': 'mäßige Hagelschauer',
+        'weather.heavy.SHGR': 'starke Hagelschauer',
+        'weather.light.SHGS': 'leichte Graupelschauer',
+        'weather.moderate.SHGS': 'mäßige Graupelschauer',
+        'weather.heavy.SHGS': 'starke Graupelschauer',
+        'cloud.FEW': 'geringe Bewölkung (1-2/8)',
+        'cloud.SCT': 'aufgelockerte Bewölkung (3-4/8)',
+        'cloud.BKN': 'durchbrochene Bewölkung (5-7/8)',
+        'cloud.OVC': 'geschlossene Wolkendecke (8/8)',
+        'cloud.unknownAmount': 'Wolken unbekannter Menge',
+        'cloud.CB': 'Cumulonimbus (Gewitterwolke)',
+        'cloud.TCU': 'hoch aufgetürmter Cumulus',
+        'cloud.at': '{clouds} in {height} ft über dem Platz',
+        'cloud.atUnknown': '{clouds} in unbekannter Höhe',
+        'cloud.VV': 'Himmel nicht erkennbar, Vertikalsicht {height} ft über dem Platz',
+        'cloud.noHeight': '{clouds}, Höhe nicht gemeldet oder unterhalb des Platzes',
+        'cloud.heightUnknown': '(Höhe unbekannt)',
+        'rvr.range': 'Pistensichtweite Piste {runway}: {range}',
+        'rvr.variable': '{from} bis {to} {unit}, schwankend',
+        'rvr.U': 'zunehmend',
+        'rvr.D': 'abnehmend',
+        'rvr.N': 'unverändert',
+        'fixed.CAVOK': 'Sicht 10 km oder mehr, keine signifikanten Wolken, kein signifikantes Wetter',
+        'fixed.NSW': 'kein signifikantes Wetter',
+        'fixed.NSC': 'keine signifikanten Wolken',
+        'fixed.NCD': 'keine Wolken erkannt',
+        'fixed.SKC': 'wolkenlos',
+        'fixed.CLR': 'keine Wolken von der automatischen Station erkannt (USA: bis 12000 ft)',
+        'trend.TEMPO': 'Vorhersage (nächste 2 h), zeitweise: {groups}',
+        'trend.BECMG': 'Vorhersage (nächste 2 h), Übergang zu: {groups}',
+        'trend.NOSIG': 'Vorhersage (nächste 2 h): keine signifikanten Änderungen',
+        'trend.FM': 'ab {time}',
+        'trend.TL': 'bis {time}',
+        'trend.AT': 'um {time}',
+        'trend.wind': 'Wind {wind}',
+        'trend.visibility': 'Sicht {visibility}',
+        'remark.weather': '{weather}: {details}',
+        'remark.began': 'Beginn {time}',
+        'remark.ended': 'Ende {time}',
+        'remark.timeUnknown': 'unbekannt',
+        'remark.to': 'bis',
+        'remark.miles': '{miles} mi {direction}',
+        'remark.moving': 'zieht nach {direction}',
+        'remark.movingLittle': 'zieht kaum',
+        'remark.direction.N': 'Norden',
+        'remark.direction.NE': 'Nordosten',
+        'remark.direction.E': 'Osten',
+        'remark.direction.SE': 'Südosten',
+        'remark.direction.S': 'Süden',
+        'remark.direction.SW': 'Südwesten',
+        'remark.direction.W': 'Westen',
+        'remark.direction.NW': 'Nordwesten',
+        'remark.place.OHD': 'über dem Platz',
+        'remark.place.VC': 'in der Umgebung',
+        'remark.place.DSNT': 'entfernt (über 10 mi)',
+        'remark.place.ALQDS': 'in allen Richtungen',
+        'remark.runway': 'Piste {runway}',
+        'remark.TORNADO': 'Tornado',
+        'remark.FUNNELCLOUD': 'Trichterwolke',
+        'remark.WATERSPOUT': 'Wasserhose',
+        'remark.DUSTDEVIL': 'Staub- oder Sandwirbel',
+        'remark.station1': 'automatische Station, kann Regen und Schnee nicht unterscheiden',
+        'remark.station2': 'automatische Station, kann Regen und Schnee unterscheiden',
+        'remark.augmented': 'durch Beobachter ergänzt',
+        'remark.peakWind': 'Spitzenwind {wind} um {time}',
+        'remark.windShift': 'Windsprung um {time}',
+        'remark.windShiftFront': 'Windsprung um {time}, Frontdurchgang',
+        'remark.visibilityTWR': 'Sicht vom Tower {visibility}',
+        'remark.visibilitySFC': 'Bodensicht {visibility}',
+        'remark.visibilityVariable': 'Sicht schwankt zwischen {from} und {to}',
+        'remark.visibilityAt': 'Sicht {place}: {visibility}',
+        'remark.lightning': 'Blitze',
+        'remark.lightning.OCNL': 'gelegentlich',
+        'remark.lightning.FRQ': 'häufig',
+        'remark.lightning.CONS': 'ständig',
+        'remark.lightning.CG': 'Wolke-Boden',
+        'remark.lightning.IC': 'in der Wolke',
+        'remark.lightning.CC': 'Wolke-Wolke',
+        'remark.lightning.CA': 'Wolke-Luft',
+        'remark.cloud.CB': 'Cumulonimbus (Gewitterwolke)',
+        'remark.cloud.TCU': 'hoch aufgetürmter Cumulus',
+        'remark.cloud.CBMAM': 'Cumulonimbus mammatus',
+        'remark.cloud.ACSL': 'stehende Altocumulus-Linsenwolken (Leewellen)',
+        'remark.cloud.SCSL': 'stehende Stratocumulus-Linsenwolken (Leewellen)',
+        'remark.cloud.CCSL': 'stehende Cirrocumulus-Linsenwolken (Leewellen)',
+        'remark.cloud.VIRGA': 'Virga (Niederschlag, der den Boden nicht erreicht)',
+        'remark.hail': 'Hagelkörner bis {size}',
+        'remark.hailSmaller': 'Hagelkörner kleiner als {size}',
+        'remark.ceilingVariable': 'Hauptwolkenuntergrenze schwankt zwischen {from} und {to} ft über dem Platz',
+        'remark.ceilingAt': 'Hauptwolkenuntergrenze {place}: {height} ft über dem Platz',
+        'remark.obscuration': '{weather} am Boden, verdeckt {eighths} des Himmels',
+        'remark.obscurationAloft': '{weather} in {height} ft über dem Platz, verdeckt {eighths} des Himmels',
+        'remark.skyVariable': 'Bedeckung schwankt: {from} bis {to}',
+        'remark.skyVariableAt': 'Bedeckung in {height} ft über dem Platz schwankt: {from} bis {to}',
+        'remark.pressureRising': 'Luftdruck steigt schnell',
+        'remark.pressureFalling': 'Luftdruck fällt schnell',
+        'remark.seaLevelPressure': 'Luftdruck auf Meereshöhe {pressure} hPa',
+        'remark.seaLevelPressureMissing': 'Luftdruck auf Meereshöhe nicht verfügbar',
+        'remark.mishap': 'Flugunfall',
+        'remark.noSpeci': 'keine Sondermeldungen zwischen den regulären Meldungen',
+        'remark.snowIncreasing': 'Schneehöhe nimmt schnell zu: {increase} in der letzten Stunde, {depth} am Boden',
+        'remark.temperature': 'Temperatur {temperature}, Taupunkt fehlt',
+        'remark.temperatureDew': 'Temperatur {temperature}, Taupunkt {dew}',
+        'remark.sensor.RVRNO': 'Pistensichtweite nicht verfügbar',
+        'remark.sensor.PWINO': 'Wettersensor außer Betrieb',
+        'remark.sensor.PNO': 'Regenmesser außer Betrieb',
+        'remark.sensor.FZRANO': 'Sensor für gefrierenden Regen außer Betrieb',
+        'remark.sensor.TSNO': 'Blitzerkennung außer Betrieb',
+        'remark.sensor.VISNO': 'zweiter Sichtsensor außer Betrieb',
+        'remark.sensor.CHINO': 'zweiter Wolkenhöhensensor außer Betrieb',
+        'remark.maintenance': 'Station muss gewartet werden',
+        'remark.pressureChange': 'Luftdruckänderung in den letzten 3 h: {change} hPa',
+        'remark.cloudTypes': 'Wolkenarten (WMO-Codes): tief {low}, mittelhoch {middle}, hoch {high}',
+        'remark.amountUnknown': 'Menge unbekannt',
+        'remark.trace': 'Spuren, nicht messbar',
+        'remark.precipitationHour': 'Niederschlag in der letzten Stunde: {amount}',
+        'remark.precipitation': 'Niederschlag in den letzten {hours} h: {amount}',
+        'remark.ice': 'Eisansatz in den letzten {hours} h: {amount}',
+        'remark.snowDepth': 'Schneehöhe {depth}',
+        'remark.snowWater': 'Wassergehalt der Schneedecke: {amount}',
+        'remark.sunshine': 'Sonnenschein: {minutes} min',
+        'remark.temperatureDay': 'Letzte 24 h: höchstens {max}, mindestens {min}',
+        'remark.temperatureMax': 'Höchste Temperatur der letzten 6 h: {temperature}',
+        'remark.temperatureMin': 'Tiefste Temperatur der letzten 6 h: {temperature}',
+        'widget.noMetar': 'Kein METAR geladen',
+        'widget.preset': 'Wetter-Preset aktiv, METAR zeigt echtes Wetter.',
+        'widget.inAir': 'In der Luft',
+        'search.icao': 'ICAO-Code eingeben, um das METAR abzurufen',
+        'search.position': 'METAR nahe der aktuellen Flugzeugposition abrufen',
+        'search.nearby': 'Flughäfen in der Umgebung mit Entfernung und Richtung auflisten',
+        'search.showHide': 'Blendet das xMETAR-Widget ein, aus oder schaltet es um',
+        'search.airport': 'Entfernung: {distance} mi, Richtung: {bearing}, Piste {runway}: {length} ft',
+        'summary.station': 'Station: {station}',
+        'summary.time': 'Zeit: Tag {day}, {time}Z ({local} lokal)',
+        'summary.wind': 'Wind: {wind}',
+        'summary.calm': 'Windstill',
+        'summary.variable': 'Variabel mit {speed}kt',
+        'summary.direction': '{degrees}° mit {speed}kt',
+        'summary.gusts': 'Böen {speed}kt',
+        'summary.visibility': 'Sicht: {visibility}',
+        'summary.height': 'Höhe',
+        'summary.percentage': 'Bedeckung',
+        'summary.unknown': 'unbekannt',
+        'summary.FEW': 'Gering',
+        'summary.SCT': 'Aufgelockert',
+        'summary.BKN': 'Durchbrochen',
+        'summary.OVC': 'Geschlossen',
+        'summary.VV': 'Vertikalsicht',
+        'summary.unknownAmount': 'Menge unbekannt',
+        'summary.temperature': 'Temp: {temperature}',
+        'summary.dew': 'Taupunkt: {dew} / Feuchte: {humidity}%',
+        'summary.elevation': 'Platzhöhe: {elevation} ft',
+        'summary.type': 'Typ',
+        'summary.frequency': 'Frequenz',
+        'setting.english.label': 'Immer auf Englisch',
+        'setting.english.description': 'Wenn aktiv, ist das Widget auf Englisch, unabhängig von der Sprache des Simulators.',
+        'setting.tempInCelsius.label': 'Temperatur in °C',
+        'setting.tempInCelsius.description': 'Einheit der Temperatur: °C oder °F',
+        'setting.qnhInHpa.label': 'QNH in hPa',
+        'setting.qnhInHpa.description': 'Einheit des QNH: hPa oder inHg',
+        'setting.showDA.label': 'Dichtehöhe anzeigen',
+        'setting.showDA.description': 'Zeigt die Dichtehöhe im Widget an',
+        'setting.minRwyLengthFt.label': 'Minimale Pistenlänge (ft)',
+        'setting.minRwyLengthFt.description': 'Mindestlänge der Pisten für die Liste der Flughäfen in der Umgebung (in Fuß). 0 schaltet den Filter aus. Erlaubt sind 0 bis 5000 ft.',
+        'setting.maxAirportCount.label': 'Maximale Anzahl Flughäfen',
+        'setting.maxAirportCount.description': 'Höchstzahl der Flughäfen in der Liste der Umgebung. Erlaubt sind 2 bis 10.',
+        'setting.copyMetarToClipboard.label': 'METAR kopieren',
+        'setting.copyMetarToClipboard.description': 'Wenn aktiv, wird das METAR beim Abrufen in die Zwischenablage kopiert.',
+        'setting.keepOpen.label': 'Otto offen lassen',
+        'setting.keepOpen.description': 'Wenn aktiv, bleibt die Suchleiste nach dem Abrufen offen und zeigt die METAR-Informationen.',
+        'setting.showWidgetAfterMetarFetch.label': 'Widget anzeigen',
+        'setting.showWidgetAfterMetarFetch.description': 'Wenn aktiv, wird das Widget nach dem Abrufen eines METAR automatisch eingeblendet.',
+    },
+};
+
+// The simulator's language if there is a translation, else English. Flow keeps the language tag, e.g. "de-DE", in its page.
+function simLanguage() {
+    const tag = document.documentElement.lang || '';
+    return [tag, tag.split('-')[0]].find((language) => TEXTS[language]) || 'en';
+}
+
+const currentLanguage = () => this.widgetStore.english ? 'en' : simLanguage();
+
+const hasText = (key) => TEXTS.en[key] !== undefined;
+
+// The text in the current language, with placeholders such as {ident} replaced
+function t(key, values = {}) {
+    const text = TEXTS[currentLanguage()][key] || TEXTS.en[key];
+    return text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all));
+}
+
 // Settings definition. Flow copies the values, so it is repeated when a button of the widget changes one.
-const defineSettings = () => settings_define({
-    tempInCelsius: {
-        label: 'Temperature in °C',
+const defineSettings = () => settings_define(Object.assign(simLanguage() === 'en' ? {} : {
+    // Without a translation for the simulator's language there is nothing to choose
+    english: {
+        label: t('setting.english.label'),
         type: 'checkbox',
-        description: 'Choose temperature units: C or F',
+        description: t('setting.english.description'),
+        value: this.widgetStore.english,
+        changed: (value) => {
+            this.widgetStore.english = value; // the loop below changes the texts
+            this.$api.datastore.export(this.widgetStore);
+        }
+    }
+}, {
+    tempInCelsius: {
+        label: t('setting.tempInCelsius.label'),
+        type: 'checkbox',
+        description: t('setting.tempInCelsius.description'),
         value: this.widgetStore.tempInCelsius,
         changed: (value) => {
             applySetting.call(this, 'tempInCelsius', value);
         }
     },
     qnhInHpa: {
-        label: 'QNH in hPa',
+        label: t('setting.qnhInHpa.label'),
         type: 'checkbox',
-        description: 'Choose QNH units: hPa or inHg',
+        description: t('setting.qnhInHpa.description'),
         value: this.widgetStore.qnhInHpa,
         changed: (value) => {
             applySetting.call(this, 'qnhInHpa', value);
         }
     },
     showDA: {
-        label: 'Show Density Altitude',
+        label: t('setting.showDA.label'),
         type: 'checkbox',
-        description: 'Show density altitude on the widget',
+        description: t('setting.showDA.description'),
         value: this.widgetStore.showDA,
         changed: (value) => {
             applySetting.call(this, 'showDA', value);
         }
     },
     minRwyLengthFt: {
-        label: 'Minimum Runway Length (ft)',
+        label: t('setting.minRwyLengthFt.label'),
         type: 'text',
-        description: 'Minimum length of runways to consider when listing nearby airports (in feet). Set to 0 to disable filtering. Accepts 0 to 5000 ft.',
+        description: t('setting.minRwyLengthFt.description'),
         value: this.widgetStore.minRwyLengthFt,
         changed: (value) => {
             // Clamp value between 0 and 5000
@@ -97,9 +707,9 @@ const defineSettings = () => settings_define({
         }
     },
     maxAirportCount: {
-        label: 'Maximum Airport Count',
+        label: t('setting.maxAirportCount.label'),
         type: 'text',
-        description: 'Maximum number of nearby airports to list when searching for nearby airports. Accepts 2 to 10.',
+        description: t('setting.maxAirportCount.description'),
         value: this.widgetStore.maxAirportCount,
         changed: (value) => {
             // Clamp value between 2 and 10
@@ -109,9 +719,9 @@ const defineSettings = () => settings_define({
         }
     },
     copyMetarToClipboard: {
-        label: 'Copy METAR',
+        label: t('setting.copyMetarToClipboard.label'),
         type: 'checkbox',
-        description: 'If enabled, the METAR string will be copied to clipboard when the widget is executed.',
+        description: t('setting.copyMetarToClipboard.description'),
         value: this.widgetStore.copyMetarToClipboard,
         changed: (value) => {
             this.widgetStore.copyMetarToClipboard = value;
@@ -119,9 +729,9 @@ const defineSettings = () => settings_define({
         }
     },
     keepOpen: {
-        label: 'Keep Otto',
+        label: t('setting.keepOpen.label'),
         type: 'checkbox',
-        description: 'If enabled, the search bar remain open after executing a search, displaying the METAR information.',
+        description: t('setting.keepOpen.description'),
         value: this.widgetStore.keepOpen,
         changed: (value) => {
             this.widgetStore.keepOpen = value;
@@ -129,17 +739,28 @@ const defineSettings = () => settings_define({
         }
     },
     showWidgetAfterMetarFetch: {
-        label: 'Show widget',
+        label: t('setting.showWidgetAfterMetarFetch.label'),
         type: 'checkbox',
-        description: 'If enabled, the widget will be shown automatically after fetching METAR data.',
+        description: t('setting.showWidgetAfterMetarFetch.description'),
         value: this.widgetStore.showWidgetAfterMetarFetch,
         changed: (value) => {
             this.widgetStore.showWidgetAfterMetarFetch = value;
             this.$api.datastore.export(this.widgetStore);
         }
     }
-});
+}));
 defineSettings();
+
+let shownLanguage = currentLanguage() + simLanguage();
+
+// Shows all texts in the current language
+function applyLanguage() {
+    if (!this.host_el) return;
+    this.host_el.querySelector('.xmetar-preset-warning').textContent = t('widget.preset');
+    this.host_el.querySelector('#Ape42_xmetar_frequencies .xmetar-title').textContent = t('heading.frequencies');
+    if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
+    if (this.ctx) doRender.call(this);
+}
 
 // Saves a setting of the details table and shows the result
 function applySetting(setting, value) {
@@ -148,8 +769,16 @@ function applySetting(setting, value) {
     if (this.metar && this.details_el) renderDetails.call(this);
 }
 
+// Follow the language of the simulator and the setting for it.
 // Check for live Weather and add/remove class for metar bar in widget.
 loop_1hz(() => {
+    const language = currentLanguage() + simLanguage();
+    if (language !== shownLanguage) {
+        shownLanguage = language;
+        defineSettings();
+        applyLanguage.call(this);
+    }
+
     const weather = this.$api.weather.get_weather();
     const live = weather.sPresetName == 'TT:MENU.WEATHERTYPE_0DYNAMIC';
     if (live != this.widgetStore.isLiveWeather) {
@@ -291,6 +920,8 @@ function getAircraftPosition() {
     return [rad2Deg(latitude), rad2Deg(longitude)];
 }
 
+const italic = (text) => '<i>' + text + '</i>';
+
 function getMETAR(metar_raw, result, callback) {
     // console.log('METAR: ' + JSON.stringify(metar_raw));
     // Test METAR strings
@@ -314,18 +945,18 @@ function getMETAR(metar_raw, result, callback) {
     this.metar_string = metar_raw.metarString;
     console.log('Parsed METAR: ' + JSON.stringify(this.metar));
     // Check for live weather
-    result.subtext = this.widgetStore.isLiveWeather ? '' : '<p>WARNING: Weather preset is active.</p>';
+    result.subtext = this.widgetStore.isLiveWeather ? '' : '<p>' + t('widget.preset') + '</p>';
     
     if (this.airport) {
         console.log(`Requested ICAO: ${this.airport.icao}, METAR ICAO: ${metar_raw.icao}`);
         if (this.mode == metar_mode.airport && this.airport.icao != metar_raw.icao) {
-            result.subtext += '<p>No METAR for <i>' + this.airport.icao + '</i> using <i>' + metar_raw.icao + '</i></p>';
+            result.subtext += '<p>' + t('status.otherStation', { ident: italic(this.airport.icao), station: italic(metar_raw.icao) }) + '</p>';
         } else if (this.airport.icao != metar_raw.icao) {
-            result.subtext += '<p>METAR for current position using <i>' + metar_raw.icao + '</i></p>';
+            result.subtext += '<p>' + t('status.positionStation', { station: italic(metar_raw.icao) }) + '</p>';
         }
     }
     if (!this.airport) {
-        result.subtext = '<p>METAR for current position using <i>' + metar_raw.icao + '</i></p>';
+        result.subtext = '<p>' + t('status.positionStation', { station: italic(metar_raw.icao) }) + '</p>';
     }
     result.is_note = true;
     if (this.widgetStore.copyMetarToClipboard) {
@@ -368,7 +999,7 @@ function buildMetarSubtext(metar, airport, widgetStore) {
     const thStyleLast = 'style="border-bottom:1px solid currentColor"';
 
     const airportName = airport ? airport.name : '';
-    html += '<p>Station: ' + metar.icao + (airportName ? ' – ' + airportName : '') + '</p>';
+    html += '<p>' + t('summary.station', { station: metar.icao + (airportName ? ' – ' + airportName : '') }) + '</p>';
 
     if (metar.time) {
         const day        = pad2(metar.time.getUTCDate());
@@ -376,57 +1007,56 @@ function buildMetarSubtext(metar, airport, widgetStore) {
         const mins       = pad2(metar.time.getUTCMinutes());
         const localHours = pad2(metar.time.getHours());
         const localMins  = pad2(metar.time.getMinutes());
-        html += '<p>Time: Day ' + day + ', ' + hours + ':' + mins + 'Z (' + localHours + ':' + localMins + ' local)</p>';
+        html += '<p>' + t('summary.time', { day, time: hours + ':' + mins, local: localHours + ':' + localMins }) + '</p>';
     }
 
     if (metar.wind) {
         const w = metar.wind;
         let windStr;
         if (w.speed === 0 && !w.gusts) {
-            windStr = 'Calm';
+            windStr = t('summary.calm');
         } else if (w.degrees === 'VRB') {
-            windStr = 'Variable at ' + w.speed + 'kt';
+            windStr = t('summary.variable', { speed: w.speed });
         } else {
-            windStr = w.degrees + '° at ' + w.speed + 'kt';
+            windStr = t('summary.direction', { degrees: w.degrees, speed: w.speed });
         }
-        if (w.gusts) windStr += ', gusting ' + w.gusts + 'kt';
+        if (w.gusts) windStr += ', ' + t('summary.gusts', { speed: w.gusts });
         if (w.from && w.to) windStr += ' (' + w.from + '°–' + w.to + '°)';
-        html += '<p>Wind: ' + windStr + '</p>';
+        html += '<p>' + t('summary.wind', { wind: windStr }) + '</p>';
     }
 
     if (metar.visibility) {
         const v = metar.visibility;
         if (v.source === 'CAVOK') {
-            html += '<p>Visibility: CAVOK</p>';
+            html += '<p>' + t('summary.visibility', { visibility: 'CAVOK' }) + '</p>';
         } else {
             const mStr  = v.m === 9999 ? '9999m' : v.m + 'm';
             const smVal = v.sm_original ? v.sm_original : (Number.isInteger(v.sm) ? v.sm : v.sm.toFixed(1));
             const smStr = v.m === 9999 ? '10+SM' : (v.limit === 'M' ? '&lt; ' : v.limit === 'P' ? '&gt;= ' : '') + smVal + 'SM';
-            html += '<p>Visibility: ' + mStr + ' (' + smStr + ')</p>';
+            html += '<p>' + t('summary.visibility', { visibility: mStr + ' (' + smStr + ')' }) + '</p>';
         }
     }
 
     if (metar.clouds && metar.clouds.length > 0) {
-        const coverageName = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Vert. Visibility', '///': 'Unknown amount' };
         const coveragePct  = { FEW: '25%', SCT: '50%', BKN: '75%', OVC: '100%', VV: '—' };
         const sorted = [...metar.clouds].sort((a, b) => b.height - a.height);
-        let table = '<table><tr><th ' + thStyle + '>Clouds</th><th ' + thStyle + '>Height</th><th ' + thStyleLast + '>Percentage</th></tr>';
+        let table = '<table><tr><th ' + thStyle + '>' + t('label.clouds') + '</th><th ' + thStyle + '>' + t('summary.height') + '</th><th ' + thStyleLast + '>' + t('summary.percentage') + '</th></tr>';
         for (const layer of sorted) {
-            table += '<tr><td ' + tdStyle + '>' + (coverageName[layer.code] || layer.code) + (layer.type ? ' ' + layer.type : '') + '</td><td ' + tdStyle + '>' + (layer.height === null ? 'unknown' : layer.height + 'ft') + '</td><td>' + (coveragePct[layer.code] || '—') + '</td></tr>';
+            table += '<tr><td ' + tdStyle + '>' + t(layer.code === '///' ? 'summary.unknownAmount' : 'summary.' + layer.code) + (layer.type ? ' ' + layer.type : '') + '</td><td ' + tdStyle + '>' + (layer.height === null ? t('summary.unknown') : layer.height + 'ft') + '</td><td>' + (coveragePct[layer.code] || '—') + '</td></tr>';
         }
         table += '</table>';
         html += table;
     }
 
     if (metar.temp) {
-        const t = metar.temp;
+        const temperature = metar.temp;
         const useCelsius = widgetStore.tempInCelsius;
         const unit = useCelsius ? '°C' : '°F';
-        const temp = useCelsius ? t.temp.c : Math.round(t.temp.f);
-        html += '<p>Temp: ' + temp + unit;
-        if (t.dew) {
-            const dew = useCelsius ? t.dew.c : Math.round(t.dew.f);
-            html += ' / Dew: ' + dew + unit + ' / RH: ' + calcRelativeHumidity(t.temp.c, t.dew.c) + '%';
+        const temp = useCelsius ? temperature.temp.c : Math.round(temperature.temp.f);
+        html += '<p>' + t('summary.temperature', { temperature: temp + unit });
+        if (temperature.dew) {
+            const dew = useCelsius ? temperature.dew.c : Math.round(temperature.dew.f);
+            html += ' / ' + t('summary.dew', { dew: dew + unit, humidity: calcRelativeHumidity(temperature.temp.c, temperature.dew.c) });
         }
         html += '</p>';
     }
@@ -441,7 +1071,7 @@ function buildMetarSubtext(metar, airport, widgetStore) {
 
     if (airport && airport.altitude != null) {
         const elevFt = Math.round(meters2feet(airport.altitude));
-        let elevLine = 'Elev: ' + elevFt + ' ft';
+        let elevLine = t('summary.elevation', { elevation: elevFt });
         if (widgetStore.showDA && metar.press && metar.temp) {
             const da = Math.round(calculateDensityAltitude(elevFt, metar.press.hpa, metar.temp.temp.c));
             const daStr = da > elevFt
@@ -454,7 +1084,7 @@ function buildMetarSubtext(metar, airport, widgetStore) {
 
     const frequencies = getFrequencies(airport);
     if (frequencies.length > 0) {
-        let table = '<table><tr><th ' + thStyle + '>Type</th><th ' + thStyleLast + '>Frequency</th></tr>';
+        let table = '<table><tr><th ' + thStyle + '>' + t('summary.type') + '</th><th ' + thStyleLast + '>' + t('summary.frequency') + '</th></tr>';
         for (const [label, value] of frequencies) {
             table += '<tr><td ' + tdStyle + '>' + label + '</td><td>' + value + '</td></tr>';
         }
@@ -574,25 +1204,25 @@ search(prefixes, (query, callback) => {
     let xmetar_result = {
         uid: xmetar_result_uid,
         label: 'XMETAR &lt;ICAO&gt;',
-        subtext: 'Enter ICAO code to get METAR information',
+        subtext: t('search.icao'),
         execute: null
     };
     let xmetar_result_current_position = {
         uid: xmetar_result_uid + "_current_position",
         label: 'XMETAR .',
-        subtext: 'Get METAR close to current aircraft position',
+        subtext: t('search.position'),
         execute: null
     };
     let xmetar_result_airports = {
         uid: xmetar_result_uid + "_airports",
         label: 'XMETAR ?',
-        subtext: 'List nearby airports with distance and bearing',
+        subtext: t('search.nearby'),
         execute: null
     };
     let xmetar_result_show_hide = {
         uid: xmetar_result_uid + "_show_hide",
         label: 'xMETAR +|-|*',
-        subtext: 'Shows, hides or toggles the xMETAR widget',
+        subtext: t('search.showHide'),
         execute: null
     };
     
@@ -627,7 +1257,7 @@ search(prefixes, (query, callback) => {
                 .filter(a => a.runways.some(rwy => meters2feet(rwy.length) >= this.widgetStore.minRwyLengthFt))
                 .slice(0, this.widgetStore.maxAirportCount);
             if (filtered_airports.length == 0) {
-                xmetar_result_airports.subtext = '<p>No nearby airports found with runways longer than ' + this.widgetStore.minRwyLengthFt + ' ft.</p>';
+                xmetar_result_airports.subtext = '<p>' + t('status.noNearby', { length: this.widgetStore.minRwyLengthFt }) + '</p>';
                 results.push(xmetar_result_airports);
                 callback(results);
                 return;
@@ -647,7 +1277,12 @@ search(prefixes, (query, callback) => {
                 results.push({
                     uid: xmetar_result_uid + '_airport_' + airport.icao,
                     label: airport.icao + ' (' + airport.name + ')',
-                    subtext: 'Distance: ' + Math.round(distance_m.nauticalMiles) + ' mi, Bearing: ' + Math.round(bearing_deg) + '° ' + bearing_compass + ', RWY ' + longest_runway.primaryName + '-' + longest_runway.secondaryName + ': ' + Math.round(meters2feet(longest_runway.length)) + ' ft',
+                    subtext: t('search.airport', {
+                        distance: Math.round(distance_m.nauticalMiles),
+                        bearing: Math.round(bearing_deg) + '° ' + bearing_compass,
+                        runway: longest_runway.primaryName + '-' + longest_runway.secondaryName,
+                        length: Math.round(meters2feet(longest_runway.length)),
+                    }),
                     execute: () => {
                         this.mode = metar_mode.airport;
                         this.airport = airport;
@@ -673,7 +1308,7 @@ search(prefixes, (query, callback) => {
         xmetar_result_current_position = {
             uid: xmetar_result_uid,
             label: 'XMETAR .',
-            subtext: 'Get METAR close to current aircraft position',
+            subtext: t('search.position'),
             execute: () => {
                 const [lat, lon] = getAircraftPosition.call(this);
                 // find nearest airports within 100km, limit 1
@@ -716,14 +1351,14 @@ search(prefixes, (query, callback) => {
     xmetar_result = {
         uid: xmetar_result_uid,
         label: 'XMETAR ' + data[1],
-        subtext: 'Enter ICAO code to get METAR information',
+        subtext: t('search.icao'),
         execute: () => {
             console.log('Executing XMETAR for ' + icao);
             this.mode = metar_mode.airport;
             this.$api.airports.find_airport_by_icao(guid, icao, (airports) => {
                 if (!airports || airports.length == 0) {
                     debug_on && console.log('No airport found for ICAO code ' + icao);
-                    xmetar_result.subtext = '<p>No airport found for ICAO code <i>' + icao + '</i></p>';
+                    xmetar_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
                     xmetar_result.is_note = true;
                     callback([xmetar_result]);
                     return;
@@ -945,7 +1580,7 @@ function drawClouds(ctx, x, bottom, width, height, metar, outlined) {
     const visible = metar.clouds.filter((c) => c.height === null || c.height <= MAX_CLOUD_FT);
     const baseOf = (layer) => bottom - ((layer.height === null ? UNKNOWN_BASE_FT : layer.height) / MAX_CLOUD_FT) * height;
     if (visible.length === 0) {
-        const label = metar.clouds.length === 0 ? 'CAVOK / NSC' : `Clouds above ${MAX_CLOUD_FT} ft`;
+        const label = metar.clouds.length === 0 ? 'CAVOK / NSC' : t('diagram.cloudsAbove', { height: MAX_CLOUD_FT });
         drawLabel(label, x + width / 2, bottom - height / 2, 14);
         return;
     }
@@ -1276,7 +1911,7 @@ function windColors(speed) {
 function drawWind(ctx, cx, cy, wind) {
     const [color, fill] = windColors(Math.max(wind.speed, wind.gusts || 0));
     if (wind.speed === 0 && !wind.gusts) {
-        drawText(ctx, 'No Wind', cx, cy, 13, color);
+        drawText(ctx, t('diagram.noWind'), cx, cy, 13, color);
         return;
     }
     const speed = `${wind.speed}${wind.gusts ? ` G ${wind.gusts}` : ''} kt`;
@@ -1404,37 +2039,8 @@ function getColourState(metar) {
 
 // Plain text for the coded groups of a METAR, taken over from the EFB app xMetarEFB.
 // The words follow the table "Present or forecast weather" of the DWD brochure METAR / TREND / TAF.
-const weatherTexts = {
-    DZ: 'drizzle', RA: 'rain', SN: 'snow', SG: 'snow grains', IC: 'ice crystals', PL: 'ice pellets',
-    GR: 'hail', GS: 'small hail or snow pellets', UP: 'unknown precipitation',
-    BR: 'mist', FG: 'fog', FU: 'smoke', VA: 'volcanic ash', DU: 'widespread dust', SA: 'sand', HZ: 'haze', PY: 'spray',
-    PO: 'dust or sand whirls', SQ: 'squalls', FC: 'funnel cloud or tornado', SS: 'sandstorm', DS: 'duststorm',
-    MIFG: 'shallow fog', PRFG: 'partial fog', BCFG: 'patches of fog', FZFG: 'freezing fog',
-    FZDZ: 'freezing drizzle', FZRA: 'freezing rain', FZUP: 'unknown freezing precipitation',
-    DRSN: 'low drifting snow', DRSA: 'low drifting sand', DRDU: 'low drifting dust',
-    BLSN: 'blowing snow', BLSA: 'blowing sand', BLDU: 'blowing dust', BLPY: 'blowing spray',
-};
-// Without a sign, these are moderate; fog, for example, has no intensity.
-const moderateWeather = ['DZ', 'RA', 'SN', 'SG', 'PL', 'GR', 'GS', 'SS', 'DS', 'FZDZ', 'FZRA'];
-const cloudTexts = {
-    FEW: 'few clouds (1-2/8)', SCT: 'scattered clouds (3-4/8)', BKN: 'broken clouds (5-7/8)', OVC: 'overcast (8/8)',
-    '///': 'clouds of unknown amount',
-    CB: 'cumulonimbus (thundercloud)', TCU: 'towering cumulus',
-};
-const fixedTexts = {
-    CAVOK: 'visibility 10 km or more, no significant clouds or weather',
-    NSW: 'no significant weather', NSC: 'no significant clouds', NCD: 'no clouds detected',
-    SKC: 'sky clear', CLR: 'no clouds detected by the automatic station (USA: up to 12000 ft)',
-};
-const trendTexts = {
-    TEMPO: 'Forecast (next 2 h), temporarily: ',
-    BECMG: 'Forecast (next 2 h), becoming: ',
-    NOSIG: 'Forecast (next 2 h): no significant changes',
-    FM: 'from', TL: 'until', AT: 'at',
-};
-
 function joinWords(words) {
-    return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
+    return words.length < 2 ? words.join('') : t('list.and', { list: words.slice(0, -1).join(', '), last: words[words.length - 1] });
 }
 
 // Weather group such as "-DZRA", or null if it contains an unknown code.
@@ -1453,28 +2059,37 @@ function describeCondition(group, showModerate = true) {
         if (code === 'SH') showers = true;
         else if (code === 'TS') thunderstorm = true;
         else if (/^(MI|PR|BC|DR|BL|FZ)$/.test(code)) descriptor = code;
-        else if (weatherTexts[descriptor + code]) {
+        else if (hasText('weather.' + descriptor + code)) {
             phenomena.push(descriptor + code);
             descriptor = '';
         } else return null;
     }
     if (descriptor) return null;
 
-    const isModerate = showModerate && !prefix && phenomena.some(code => moderateWeather.includes(code));
-    const level = prefix === '-' ? 'light ' : prefix === '+' ? 'heavy ' : '';
-    const names = phenomena.map(code => weatherTexts[code]);
+    // Without a sign, precipitation is moderate; fog, for example, has no intensity
+    const isModerate = showModerate && !prefix && phenomena.some((code) => hasText('weather.moderate.' + code));
+    const level = prefix === '-' ? 'light' : prefix === '+' ? 'heavy' : isModerate ? 'moderate' : null;
+    const name = (code) => t('weather.' + code);
+    // Many languages inflect the intensity, so most combinations are texts of their own
+    const withIntensity = (code) => {
+        const key = 'weather.' + level + '.' + code;
+        if (hasText(key)) return t(key);
+        return level === 'light' || level === 'heavy' ? t('weather.' + level, { weather: name(code) }) : name(code);
+    };
+
     let text = '';
-    if (showers) {
-        text = (level || (isModerate ? 'moderate ' : '')) + 'showers' + (names.length ? ' of ' + joinWords(names) : '');
-    } else if (names.length) {
-        if (prefix === '+' && phenomena[0] === 'FC') names[0] = 'tornado or waterspout';
-        else names[0] = (level || (moderateWeather.includes(phenomena[0]) && isModerate ? 'moderate ' : '')) + names[0];
-        text = joinWords(names);
+    if (showers && phenomena.length) {
+        const key = 'weather.' + level + '.SH' + phenomena.join('');
+        text = hasText(key) ? t(key) : t('weather.showersOf', { showers: withIntensity('SH'), weather: joinWords(phenomena.map(name)) });
+    } else if (showers) {
+        text = withIntensity('SH');
+    } else if (phenomena.length) {
+        text = joinWords([withIntensity(phenomena[0]), ...phenomena.slice(1).map(name)]);
     }
     // The intensity belongs to the precipitation, not to the thunderstorm
-    if (thunderstorm) text = text ? 'thunderstorm with ' + text : level + 'thunderstorm';
-    if (prefix === 'VC') text += ' in the vicinity';
-    if (prefix === 'RE') text = 'recent ' + text;
+    if (thunderstorm) text = text ? t('weather.thunderstormWith', { weather: text }) : withIntensity('TS');
+    if (prefix === 'VC') text = t('weather.vicinity', { weather: text });
+    if (prefix === 'RE') text = t('weather.recent', { weather: text });
     return text;
 }
 
@@ -1483,9 +2098,10 @@ function describeClouds(group) {
     // Amount or height may be missing ("BKN///CB", "//////CB"), which only matters for these cloud types
     const match = group.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/) || group.match(/^(FEW|SCT|BKN|OVC|\/{3})(\d{3}|\/{3})(CB|TCU)$/);
     if (!match) return null;
-    const height = match[2] === '///' ? 'unknown height' : Number(match[2]) * 100 + ' ft above airfield';
-    if (match[1] === 'VV') return 'sky obscured, vertical visibility ' + height;
-    return cloudTexts[match[1]] + ' at ' + height + (match[3] ? ', ' + cloudTexts[match[3]] : '');
+    if (match[1] === 'VV') return t('cloud.VV', { height: Number(match[2]) * 100 });
+    const clouds = t(match[1] === '///' ? 'cloud.unknownAmount' : 'cloud.' + match[1]);
+    const text = match[2] === '///' ? t('cloud.atUnknown', { clouds }) : t('cloud.at', { clouds, height: Number(match[2]) * 100 });
+    return match[3] ? text + ', ' + t('cloud.' + match[3]) : text;
 }
 
 // Runway visual range such as "R17L/2600FT", "R01L/0600V1000FT" or "R25/M0300N", or null for all other groups
@@ -1493,36 +2109,39 @@ function describeRunwayVisualRange(group) {
     const match = group.match(/^R(\d\d[LCR]?)\/([MP]?)(\d{4})(?:V([MP]?)(\d{4}))?(FT)?(?:\/?([UDN]))?$/);
     if (!match) return null;
     const limit = (prefix, value) => (prefix === 'M' ? '< ' : prefix === 'P' ? '> ' : '') + Number(value);
-    const unit = match[6] ? ' ft' : ' m';
-    let text = 'runway visual range on runway ' + match[1] + ': ' + limit(match[2], match[3]);
-    text += match[5] ? ' to ' + limit(match[4], match[5]) + unit + ', varying' : unit;
-    return match[7] ? text + ', ' + { U: 'increasing', D: 'decreasing', N: 'no change' }[match[7]] : text;
+    const unit = match[6] ? 'ft' : 'm';
+    const range = match[5]
+        ? t('rvr.variable', { from: limit(match[2], match[3]), to: limit(match[4], match[5]), unit })
+        : limit(match[2], match[3]) + ' ' + unit;
+    const text = t('rvr.range', { runway: match[1], range });
+    return match[7] ? text + ', ' + t('rvr.' + match[7]) : text;
 }
 
 // Weather, clouds, runway visual range and fixed codes, or null for all other groups
 function describeWeather(group) {
     // At mountain stations, "///" is a layer below the station
     const noHeight = group.match(/^(FEW|SCT|BKN|OVC)\/\/\/$/);
-    if (noHeight) return cloudTexts[noHeight[1]] + ', height not reported or below the airfield';
-    return fixedTexts[group] || describeClouds(group) || describeRunwayVisualRange(group) || describeCondition(group);
+    if (noHeight) return t('cloud.noHeight', { clouds: t('cloud.' + noHeight[1]) });
+    if (hasText('fixed.' + group)) return t('fixed.' + group);
+    return describeClouds(group) || describeRunwayVisualRange(group) || describeCondition(group);
 }
 
 // A group of a trend forecast; unknown ones are shown as they are
 function describeTrendGroup(group) {
     const time = group.match(/^(FM|TL|AT)(\d\d)(\d\d)$/);
-    if (time) return trendTexts[time[1]] + ' ' + time[2] + ':' + time[3] + 'Z';
+    if (time) return t('trend.' + time[1], { time: time[2] + ':' + time[3] + 'Z' });
     const weather = describeWeather(group);
     if (weather) return weather;
     const wind = group.match(/^(\d{3}|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)$/);
     if (wind) {
-        return 'wind ' + formatWind({
+        return t('trend.wind', { wind: formatWind({
             degrees: wind[1] === 'VRB' ? 'VRB' : Number(wind[1]),
             speed: toKnots(wind[2], wind[4]),
             gusts: wind[3] ? toKnots(wind[3], wind[4]) : null,
-        });
+        }) });
     }
-    if (/^\d{4}$/.test(group)) return 'visibility ' + (group === '9999' ? '>= 10 km' : Number(group) + ' m');
-    if (/^\d+(\/\d+)?SM$/.test(group)) return 'visibility ' + group.replace('SM', ' SM');
+    if (/^\d{4}$/.test(group)) return t('trend.visibility', { visibility: group === '9999' ? '>= 10 km' : Number(group) + ' m' });
+    if (/^\d+(\/\d+)?SM$/.test(group)) return t('trend.visibility', { visibility: group.replace('SM', ' SM') });
     return group;
 }
 
@@ -1533,7 +2152,7 @@ function describeMetar(metarString) {
     const supplementary = [];
     let trend = null;
     const endTrend = () => {
-        if (trend) supplementary.push([trend.code, trendTexts[trend.code] + trend.groups.map(describeTrendGroup).join('; ')]);
+        if (trend) supplementary.push([trend.code, t('trend.' + trend.code, { groups: trend.groups.map(describeTrendGroup).join('; ') })]);
         trend = null;
     };
 
@@ -1544,7 +2163,7 @@ function describeMetar(metarString) {
             trend = { code: group, groups: [] };
         } else if (group === 'NOSIG') {
             endTrend();
-            supplementary.push([group, trendTexts.NOSIG]);
+            supplementary.push([group, t('trend.NOSIG')]);
         } else if (trend) {
             trend.groups.push(group);
         } else {
@@ -1559,97 +2178,6 @@ function describeMetar(metarString) {
 // Plain text for the remarks (everything after "RMK"), e.g. "PK WND 28045/15" -> "Peak wind 280° / 45 kt at 19:15Z",
 // taken over from the EFB app xMetarEFB. Source: FAA-H-8083-28A, Aviation Weather Handbook, 24.4.3.12 to 24.4.3.14.
 // The additive data, which the handbook only lists, follow the Federal Meteorological Handbook No. 1.
-const remarkTexts = {
-    weather: '{weather}: {details}',
-    began: 'began {time}',
-    ended: 'ended {time}',
-    timeUnknown: 'at unknown time',
-    to: 'to',
-    miles: '{miles} mi {direction}',
-    moving: 'moving {direction}',
-    movingLittle: 'hardly moving',
-    'direction.N': 'north',
-    'direction.NE': 'northeast',
-    'direction.E': 'east',
-    'direction.SE': 'southeast',
-    'direction.S': 'south',
-    'direction.SW': 'southwest',
-    'direction.W': 'west',
-    'direction.NW': 'northwest',
-    'place.OHD': 'overhead',
-    'place.VC': 'in the vicinity',
-    'place.DSNT': 'distant (more than 10 mi)',
-    'place.ALQDS': 'in all directions',
-    runway: 'runway {runway}',
-    TORNADO: 'tornado',
-    FUNNELCLOUD: 'funnel cloud',
-    WATERSPOUT: 'waterspout',
-    DUSTDEVIL: 'dust or sand whirl',
-    station1: 'automatic station, cannot tell rain from snow',
-    station2: 'automatic station, can tell rain from snow',
-    augmented: 'supplemented by an observer',
-    peakWind: 'peak wind {wind} at {time}',
-    windShift: 'wind shift at {time}',
-    windShiftFront: 'wind shift at {time}, front passage',
-    visibilityTWR: 'visibility from the tower {visibility}',
-    visibilitySFC: 'visibility at the surface {visibility}',
-    visibilityVariable: 'visibility varying between {from} and {to}',
-    visibilityAt: 'visibility {place}: {visibility}',
-    lightning: 'lightning',
-    'lightning.OCNL': 'occasional',
-    'lightning.FRQ': 'frequent',
-    'lightning.CONS': 'continuous',
-    'lightning.CG': 'cloud to ground',
-    'lightning.IC': 'in cloud',
-    'lightning.CC': 'cloud to cloud',
-    'lightning.CA': 'cloud to air',
-    'cloud.CB': 'cumulonimbus (thundercloud)',
-    'cloud.TCU': 'towering cumulus',
-    'cloud.CBMAM': 'cumulonimbus mammatus',
-    'cloud.ACSL': 'standing lenticular altocumulus (mountain waves)',
-    'cloud.SCSL': 'standing lenticular stratocumulus (mountain waves)',
-    'cloud.CCSL': 'standing lenticular cirrocumulus (mountain waves)',
-    'cloud.VIRGA': 'virga (precipitation not reaching the ground)',
-    hail: 'hailstones up to {size}',
-    hailSmaller: 'hailstones smaller than {size}',
-    ceilingVariable: 'ceiling varying between {from} and {to} ft above airfield',
-    ceilingAt: 'ceiling {place}: {height} ft above airfield',
-    obscuration: '{weather} at the surface, hides {eighths} of the sky',
-    obscurationAloft: '{weather} at {height} ft above airfield, hides {eighths} of the sky',
-    skyVariable: 'cloud cover varying: {from} to {to}',
-    skyVariableAt: 'cloud cover at {height} ft above airfield varying: {from} to {to}',
-    pressureRising: 'pressure rising rapidly',
-    pressureFalling: 'pressure falling rapidly',
-    seaLevelPressure: 'sea level pressure {pressure} hPa',
-    seaLevelPressureMissing: 'sea level pressure not available',
-    mishap: 'aircraft mishap',
-    noSpeci: 'no special reports between the regular ones',
-    snowIncreasing: 'snow increasing rapidly: {increase} in the last hour, {depth} on the ground',
-    temperature: 'temperature {temperature}, dew point missing',
-    temperatureDew: 'temperature {temperature}, dew point {dew}',
-    'sensor.RVRNO': 'runway visual range not available',
-    'sensor.PWINO': 'weather sensor not working',
-    'sensor.PNO': 'rain gauge not working',
-    'sensor.FZRANO': 'freezing rain sensor not working',
-    'sensor.TSNO': 'lightning detection not working',
-    'sensor.VISNO': 'second visibility sensor not working',
-    'sensor.CHINO': 'second ceiling sensor not working',
-    maintenance: 'station needs maintenance',
-    pressureChange: 'pressure change in the last 3 h: {change} hPa',
-    cloudTypes: 'cloud types (WMO codes): low {low}, middle {middle}, high {high}',
-    amountUnknown: 'amount unknown',
-    trace: 'trace, not measurable',
-    precipitationHour: 'precipitation in the last hour: {amount}',
-    precipitation: 'precipitation in the last {hours} h: {amount}',
-    ice: 'ice accretion in the last {hours} h: {amount}',
-    snowDepth: 'snow depth {depth}',
-    snowWater: 'water content of the snow on the ground: {amount}',
-    sunshine: 'sunshine: {minutes} min',
-    temperatureDay: 'last 24 h: highest {max}, lowest {min}',
-    temperatureMax: 'highest temperature in the last 6 h: {temperature}',
-    temperatureMin: 'lowest temperature in the last 6 h: {temperature}',
-};
-
 const DIRECTION = '(?:NE|NW|SE|SW|N|E|S|W)';
 const PLACE = `(?:OHD|VC|DSNT|ALQDS|(?:\\d+ )?${DIRECTION}(?:-${DIRECTION})*)(?![A-Z0-9])`;
 // One or more places, e.g. "DSNT NE AND S-W"
@@ -1660,7 +2188,7 @@ const RUNWAY = "RWY ?\\d\\d[LCR]?";
 const COVER = 'FEW|SCT|BKN|OVC';
 const EIGHTHS = { FEW: '1-2/8', SCT: '3-4/8', BKN: '5-7/8', OVC: '8/8' };
 
-const remarkText = (key, values = {}) => remarkTexts[key].replace(/\{(\w+)\}/g, (all, name) => values[name]);
+const remarkText = (key, values) => t('remark.' + key, values);
 
 // "NE-S" -> "northeast to south"
 const describeDirection = (code) => code.split('-').map((d) => remarkText(`direction.${d}`)).join(` ${remarkText('to')} `);
@@ -1741,7 +2269,7 @@ const describeMiles = (miles) => `${miles.replace('M', '< ')} SM`;
 
 const describeSite = (site) => (/^RWY/.test(site) ? remarkText('runway', { runway: site.replace(/^RWY ?/, '') }) : describePlaces(site));
 
-const describeCover = (code) => cloudTexts[code];
+const describeCover = (code) => t('cloud.' + code);
 
 // The first digits are missing, so take the pressure that is nearer to the QNH
 function describeSeaLevelPressure(digits, { qnhHpa }) {
@@ -1777,7 +2305,7 @@ const RULES = [
         }],
     [/^\S+/, (m, station) => describeBeginEnd(m[0], station)],
     [new RegExp(`^(TS|CB|TCU|CBMAM|ACSL|SCSL|CCSL|VIRGA|(?:VC)?(?:SH|TS|FG|PO|BL..|SS|DS))(?: (${PLACES}))?${MOVEMENT}`), (m) => {
-            const isCloud = !!remarkTexts[`cloud.${m[1]}`];
+            const isCloud = hasText(`remark.cloud.${m[1]}`);
             const weather = isCloud ? remarkText(`cloud.${m[1]}`) : describeCondition(m[1], false);
             const details = [m[2] && describePlaces(m[2]), m[3] && describeMovement(m[3])].filter(Boolean);
             if (!weather || (!details.length && m[1] !== 'VIRGA'))
@@ -1889,15 +2417,15 @@ function describeRemarks(raw) {
 }
 
 function formatWind(wind) {
-    if (wind.speed === 0 && !wind.gusts) return 'calm';
-    let text = (wind.degrees === 'VRB' ? 'variable' : pad3(wind.degrees) + '°') + ' / ' + wind.speed + ' kt';
-    if (wind.gusts) text += ', gusts ' + wind.gusts + ' kt';
+    if (wind.speed === 0 && !wind.gusts) return t('wind.calm');
+    let text = (wind.degrees === 'VRB' ? t('wind.variable') : pad3(wind.degrees) + '°') + ' / ' + wind.speed + ' kt';
+    if (wind.gusts) text += ', ' + t('wind.gusts', { speed: wind.gusts });
     if (wind.from != null && wind.to != null) text += ' (' + pad3(wind.from) + '°–' + pad3(wind.to) + '°)';
     return text;
 }
 
 function formatCloud(layer) {
-    return [layer.code === '///' ? '' : layer.code, layer.type, layer.height === null ? '(height unknown)' : layer.height + ' ft']
+    return [layer.code === '///' ? '' : layer.code, layer.type, layer.height === null ? t('cloud.heightUnknown') : layer.height + ' ft']
         .filter(Boolean).join(' ');
 }
 
@@ -1905,26 +2433,29 @@ function formatCloud(layer) {
 function getDetails(metar, airport, widgetStore) {
     const rows = [];
     if (metar.time) {
-        rows.push(['Observed', pad2(metar.time.getUTCHours()) + ':' + pad2(metar.time.getUTCMinutes()) + 'Z (day ' + metar.time.getUTCDate() + ')']);
+        rows.push([t('label.observed'), t('value.observed', {
+            time: pad2(metar.time.getUTCHours()) + ':' + pad2(metar.time.getUTCMinutes()) + 'Z',
+            day: metar.time.getUTCDate(),
+        })]);
     }
-    if (metar.wind) rows.push(['Wind', capitalize(formatWind(metar.wind))]);
-    if (metar.visibility) rows.push(['Visibility', formatVisibility(metar.visibility)]);
-    if (metar.clouds.length > 0) rows.push(['Clouds', metar.clouds.map(formatCloud).join(', ')]);
+    if (metar.wind) rows.push([t('label.wind'), capitalize(formatWind(metar.wind))]);
+    if (metar.visibility) rows.push([t('label.visibility'), formatVisibility(metar.visibility)]);
+    if (metar.clouds.length > 0) rows.push([t('label.clouds'), metar.clouds.map(formatCloud).join(', ')]);
     if (metar.temp) {
         const unit = widgetStore.tempInCelsius ? 'c' : 'f';
         const degrees = (value) => Math.round(value[unit]) + '°' + unit.toUpperCase();
         const { temp, dew } = metar.temp;
-        rows.push(['Temp / Dew', degrees(temp) + (dew ? ' / ' + degrees(dew) : '')]);
-        if (dew) rows.push(['Humidity', calcRelativeHumidity(temp.c, dew.c) + ' %']);
+        rows.push([t('label.temperature'), degrees(temp) + (dew ? ' / ' + degrees(dew) : '')]);
+        if (dew) rows.push([t('label.humidity'), calcRelativeHumidity(temp.c, dew.c) + ' %']);
     }
     if (metar.press) {
-        rows.push(['QNH', widgetStore.qnhInHpa ? Math.round(metar.press.hpa) + ' hPa' : metar.press.inhg.toFixed(2) + ' inHg']);
+        rows.push([t('label.qnh'), widgetStore.qnhInHpa ? Math.round(metar.press.hpa) + ' hPa' : metar.press.inhg.toFixed(2) + ' inHg']);
     }
     if (airport && airport.altitude != null) {
         const elevationFt = meters2feet(airport.altitude);
-        rows.push(['Elevation', Math.round(elevationFt) + ' ft']);
+        rows.push([t('label.elevation'), Math.round(elevationFt) + ' ft']);
         if (widgetStore.showDA && metar.press && metar.temp) {
-            rows.push(['Density alt.', Math.round(calculateDensityAltitude(elevationFt, metar.press.hpa, metar.temp.temp.c)) + ' ft']);
+            rows.push([t('label.densityAltitude'), Math.round(calculateDensityAltitude(elevationFt, metar.press.hpa, metar.temp.temp.c)) + ' ft']);
         }
     }
     return rows;
@@ -1957,7 +2488,7 @@ function renderDetails() {
     fillTable(this.details_el.querySelector('.xmetar-table'), getDetails(this.metar, this.airport, this.widgetStore));
     this.details_el.querySelector('#Ape42_xmetar_temp_unit').textContent = tempInCelsius ? '°C' : '°F';
     this.details_el.querySelector('#Ape42_xmetar_qnh_unit').textContent = qnhInHpa ? 'hPa' : 'inHg';
-    this.details_el.querySelector('#Ape42_xmetar_da').textContent = showDA ? 'DA on' : 'DA off';
+    this.details_el.querySelector('#Ape42_xmetar_da').textContent = t(showDA ? 'button.densityAltitudeOn' : 'button.densityAltitudeOff');
 }
 
 // Fills the METAR section with the explanation of the report
@@ -1973,9 +2504,9 @@ function fillMetarSection(section, metarString) {
         content.appendChild(heading);
         appendRows(content, rows);
     };
-    appendGroup('Current weather', observed.length > 0 ? observed : [['', 'No weather or clouds reported']]);
-    appendGroup('Supplementary information', supplementary);
-    appendGroup('Remarks', describeRemarks(metarString));
+    appendGroup(t('heading.current'), observed.length > 0 ? observed : [['', t('details.none')]]);
+    appendGroup(t('heading.supplementary'), supplementary);
+    appendGroup(t('heading.remarks'), describeRemarks(metarString));
 }
 
 // HUD mode: the content of the sections has no background, so that the widget hides less of the view
@@ -2006,7 +2537,8 @@ function showBadge(badge, category) {
 // Fills everything outside the canvas
 function renderHtml() {
     const airport = this.airport;
-    const name = airport ? `${this.mode == metar_mode.position ? 'Near: ' : ''}${airport.icao} ${airport.name}` : 'In Air';
+    const title = airport ? `${airport.icao} ${airport.name}` : t('widget.inAir');
+    const name = airport && this.mode == metar_mode.position ? t('title.near', { airport: title }) : title;
     this.host_el.querySelector('#Ape42_xmetar_airport_name').textContent = name;
     showBadge(this.host_el.querySelector('#Ape42_xmetar_flight_category'), getFlightCategory(this.metar));
     showBadge(this.host_el.querySelector('#Ape42_xmetar_colour_state'), getColourState(this.metar));
@@ -2104,6 +2636,7 @@ html_created(el => {
     setSectionOpen(this.details_el, this.widgetStore.detailsOpen);
     setSectionOpen(this.frequencies_el, this.widgetStore.frequenciesOpen);
     this.frequencies_el.style.display = 'none'; // until an airport with frequencies is loaded
+    applyLanguage.call(this);
     setHud.call(this, this.widgetStore.hud);
     initClicks.call(this);
 
