@@ -464,19 +464,33 @@ function buildMetarSubtext(metar, airport, widgetStore) {
     return html;
 }
 
+// Types of the simulator in display order, see FacilityFrequencyType in the MSFS SDK. Type 0 are the ILS.
+const frequencyTypes = [
+    [1, 'ATIS'],
+    [12, 'AWOS'],
+    [13, 'ASOS'],
+    [14, 'Pre-taxi'],
+    [7, 'Clearance'],
+    [15, 'GCO'],
+    [5, 'Ground'],
+    [6, 'Tower'],
+    [4, 'CTAF'],
+    [3, 'Unicom'],
+    [2, 'Multicom'],
+    [8, 'Approach'],
+    [9, 'Departure'],
+    [10, 'Center'],
+    [11, 'FSS'],
+];
+
 // Returns the airport's frequencies as [type, 'frequency, frequency, ...'], each frequency once per type
 function getFrequencies(airport) {
-    // Types of the simulator, see FacilityFrequencyType in the MSFS SDK; 12 is AWOS, 13 ASOS
-    const freqTypes = { 1: 'ATIS', 12: 'ATIS', 13: 'ATIS', 7: 'Clearance', 5: 'Ground', 6: 'Tower', 8: 'Approach' };
-    const typeOrder = ['ATIS', 'Clearance', 'Ground', 'Tower', 'Approach'];
-    const grouped = {};
-    for (const f of (airport && airport.frequencies) || []) {
-        const label = freqTypes[f.type];
-        if (!label) continue;
-        if (!grouped[label]) grouped[label] = new Set();
-        grouped[label].add(f.freqMHz.toFixed(3));
+    const rows = [];
+    for (const [type, label] of frequencyTypes) {
+        const found = ((airport && airport.frequencies) || []).filter(f => f.type === type).map(f => f.freqMHz.toFixed(3));
+        if (found.length > 0) rows.push([label, [...new Set(found)].join(', ')]);
     }
-    return typeOrder.filter(label => grouped[label]).map(label => [label, [...grouped[label]].join(', ')]);
+    return rows;
 }
 
 function getDistance(lat1, lon1, lat2, lon2) {
