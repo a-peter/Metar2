@@ -3,7 +3,7 @@
 	"scripts": [
 		{
 			"code": "javascript",
-			"name": "xMETAR",
+			"name": "Metar2",
 			"short": "mdi:weather-partly-snowy-rainy",
 			"uid": "5ec23392-1b82-41af-ab85-9a50305463cb",
 			"params": {
@@ -11,13 +11,13 @@
 				"code_css": "",
 				"code_html": "",
 				"last_edit": 1774720449019,
-				"search_prefix":["xmetar","xm"],
+				"search_prefix":["metar2","m2"],
 				"can_otto":true,
 				"description": "This widget retrieves the METAR information for an airport. In case that the airport does not have a METAR reporting, the closest is shown. Visualizes the information.",
 				"aircraft": null,
 				"tags": "Misc.",
 				"creator": "Ape42_3060",
-				"package": "p42-util-flow-ape42_3060-xmetar"
+				"package": "p42-util-flow-ape42_3060-metar2"
 			}
 		}
 	]

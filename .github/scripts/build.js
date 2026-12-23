@@ -4,7 +4,7 @@
 const fs   = require('fs');
 const path = require('path');
 
-const PACKAGE_NAME = 'p42-util-flow-ape42_3060-xmetar';
+const PACKAGE_NAME = 'p42-util-flow-ape42_3060-metar2';
 const version      = process.argv[2] || '0.0.1';
 const OUT_DIR      = path.join('dist', PACKAGE_NAME);
 
@@ -34,13 +34,6 @@ function copyDir(src, dest) {
 
 fs.mkdirSync('dist', { recursive: true });
 copyDir('template', OUT_DIR);
-
-// Rename ContentInfo subfolder if it still uses the xmetar name
-const ciOld = path.join(OUT_DIR, 'ContentInfo', 'p42-util-flow-Ape42_3060-xmetar');
-const ciNew = path.join(OUT_DIR, 'ContentInfo', PACKAGE_NAME);
-if (fs.existsSync(ciOld) && !fs.existsSync(ciNew)) {
-    fs.renameSync(ciOld, ciNew);
-}
 
 // ── Inject source files into JSON template ────────────────────────────────────
 

@@ -1,4 +1,4 @@
-xMETAR FOR FLOW PRO - VERSION 2.0.0
+METAR2 FOR FLOW PRO - VERSION 2.0.0
 Changes since version 1.10
 
 NEW

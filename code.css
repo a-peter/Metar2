@@ -1,4 +1,4 @@
-#Ape42_xmetar {
+#Ape42_metar2 {
     display: none;
     position: absolute;
     background-color: rgba(64, 64, 64, 0.5);
@@ -11,28 +11,28 @@
 }
 
 /* The Japanese font has only some of the Chinese characters: use the Chinese font first, or bold and regular ones mix. */
-[lang="zh-CN"] #Ape42_xmetar {
+[lang="zh-CN"] #Ape42_metar2 {
     font-family: Roboto-Regular, NotoSansSC, Meiryobui, Malgun, Arial, sans-serif;
 }
 
 /* No fixed height: the widget grows and shrinks with its sections. */
-#Ape42_xmetar.visible {
+#Ape42_metar2.visible {
     display: flex;
     flex-direction: column;
 }
 
-#Ape42_xmetar_canvas {
+#Ape42_metar2_canvas {
     flex: 0 0 auto;
     width: 500px;
     height: 260px;
 }
 
 /* Collapsible sections: a click on the header shows or hides the content. */
-#Ape42_xmetar .xmetar-section {
+#Ape42_metar2 .metar2-section {
     flex: 0 0 auto;
 }
 
-#Ape42_xmetar .xmetar-header {
+#Ape42_metar2 .metar2-header {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -41,11 +41,11 @@
     border: 1px solid black;
 }
 
-#Ape42_xmetar .xmetar-header.no_live_weather {
+#Ape42_metar2 .metar2-header.no_live_weather {
     background-color: rgba(192, 0, 0, 0.5);
 }
 
-#Ape42_xmetar .xmetar-button {
+#Ape42_metar2 .metar2-button {
     flex: 0 0 auto;
     min-width: 12px;
     height: 20px;
@@ -58,74 +58,74 @@
     text-align: center;
 }
 
-#Ape42_xmetar_metar_toggle {
+#Ape42_metar2_metar_toggle {
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-#Ape42_xmetar_metar_toggle .xmetar-arrow {
+#Ape42_metar2_metar_toggle .metar2-arrow {
     margin: 0;
 }
 
-#Ape42_xmetar_close {
+#Ape42_metar2_close {
     font-size: 18px;
     line-height: 17px;
 }
 
 /* HUD mode: only the headers and the runway map keep a background */
-#Ape42_xmetar.hud {
+#Ape42_metar2.hud {
     background-color: transparent;
 }
 
-#Ape42_xmetar.hud #Ape42_xmetar_hud {
+#Ape42_metar2.hud #Ape42_metar2_hud {
     background-color: white;
     color: black;
 }
 
 /* Same look as the normal header, which lies on the background of the widget */
-#Ape42_xmetar.hud .xmetar-header {
+#Ape42_metar2.hud .metar2-header {
     background-color: rgba(64, 64, 64, 0.75);
 }
 
-#Ape42_xmetar.hud .xmetar-header.no_live_weather {
+#Ape42_metar2.hud .metar2-header.no_live_weather {
     background-color: rgba(149, 21, 21, 0.75);
 }
 
 /* A black outline keeps the white text readable in front of a bright view */
-#Ape42_xmetar.hud .xmetar-content {
+#Ape42_metar2.hud .metar2-content {
     font-weight: bold;
     text-shadow: 1px 0 0 black, -1px 0 0 black, 0 1px 0 black, 0 -1px 0 black,
         1px 1px 0 black, -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black;
 }
 
-#Ape42_xmetar.hud .xmetar-label {
+#Ape42_metar2.hud .metar2-label {
     color: white;
 }
 
 /* The text says the same as the red header, which alone would be missed by colour-blind users */
-#Ape42_xmetar .xmetar-preset-warning {
+#Ape42_metar2 .metar2-preset-warning {
     display: none;
     margin-top: 3px;
     font-weight: bold;
 }
 
-#Ape42_xmetar .no_live_weather .xmetar-preset-warning {
+#Ape42_metar2 .no_live_weather .metar2-preset-warning {
     display: block;
 }
 
 /* Where the METAR comes from if it is not the airport's own one, or that an airport was not found */
-#Ape42_xmetar .xmetar-notice {
+#Ape42_metar2 .metar2-notice {
     margin-top: 3px;
     color: #ffd98a;
 }
 
-#Ape42_xmetar .xmetar-notice:empty {
+#Ape42_metar2 .metar2-notice:empty {
     display: none;
 }
 
 /* The widget is moved with this area, so it fills the header up to the buttons */
-#Ape42_xmetar .xmetar-report {
+#Ape42_metar2 .metar2-report {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -136,21 +136,21 @@
 }
 
 /* Flow only moves the widget if the mouse hits the drag area itself, not an element inside it */
-#Ape42_xmetar .xmetar-report > div {
+#Ape42_metar2 .metar2-report > div {
     pointer-events: none;
 }
 
-#Ape42_xmetar_container {
+#Ape42_metar2_container {
     font-family: monospace;
     font-size: 14px;
 }
 
-#Ape42_xmetar .xmetar-title {
+#Ape42_metar2 .metar2-title {
     flex: 1 1 0;
     font-weight: bold;
 }
 
-#Ape42_xmetar .xmetar-arrow {
+#Ape42_metar2 .metar2-arrow {
     flex: 0 0 auto;
     width: 0;
     height: 0;
@@ -160,23 +160,23 @@
     border-top: 8px solid #ccc;
 }
 
-#Ape42_xmetar .open .xmetar-arrow {
+#Ape42_metar2 .open .metar2-arrow {
     transform: rotate(180deg);
 }
 
-#Ape42_xmetar .xmetar-content {
+#Ape42_metar2 .metar2-content {
     display: none;
     flex-direction: row;
     flex-wrap: wrap;
     padding: 4px 8px;
 }
 
-#Ape42_xmetar .open .xmetar-content {
+#Ape42_metar2 .open .metar2-content {
     display: flex;
 }
 
 /* The details have their table on the left and buttons for the settings on the right */
-#Ape42_xmetar .open .xmetar-content .xmetar-table {
+#Ape42_metar2 .open .metar2-content .metar2-table {
     display: flex;
     flex: 1 1 0;
     flex-direction: row;
@@ -184,52 +184,52 @@
     align-content: flex-start;
 }
 
-#Ape42_xmetar .xmetar-settings {
+#Ape42_metar2 .metar2-settings {
     flex: 0 0 auto;
     width: 56px;
 }
 
-#Ape42_xmetar .xmetar-settings .xmetar-button {
+#Ape42_metar2 .metar2-settings .metar2-button {
     margin: 2px 0 6px 0;
     padding: 0 2px;
 }
 
-#Ape42_xmetar_version {
+#Ape42_metar2_version {
     color: #ccc;
     font-size: 11px;
     text-align: center;
 }
 
-#Ape42_xmetar.hud #Ape42_xmetar_version {
+#Ape42_metar2.hud #Ape42_metar2_version {
     color: white;
 }
 
-#Ape42_xmetar.hud .xmetar-settings .xmetar-button {
+#Ape42_metar2.hud .metar2-settings .metar2-button {
     background-color: rgba(64, 64, 64, 0.75);
 }
 
 /* Tables: two label/value pairs side by side */
-#Ape42_xmetar .xmetar-row {
+#Ape42_metar2 .metar2-row {
     display: flex;
     flex-direction: row;
     width: 50%;
     padding: 2px 0;
 }
 
-#Ape42_xmetar .xmetar-label {
+#Ape42_metar2 .metar2-label {
     flex: 0 0 auto;
     width: 82px;
     color: #ccc;
 }
 
-#Ape42_xmetar .xmetar-value {
+#Ape42_metar2 .metar2-value {
     flex: 1 1 0;
     padding-right: 6px;
 }
 
 /* The explanation of the METAR needs the full width.
-   Its headings differ from the data in colour (same gold as in xMetarEFB) and size. */
-#Ape42_xmetar .xmetar-heading {
+   Its headings differ from the data in colour (same gold as in the EFB app METAR) and size. */
+#Ape42_metar2 .metar2-heading {
     width: 100%;
     margin-bottom: 2px;
     padding: 2px 0;
@@ -239,24 +239,24 @@
     font-weight: bold;
 }
 
-#Ape42_xmetar_metar .xmetar-row {
+#Ape42_metar2_metar .metar2-row {
     width: 100%;
 }
 
 /* Wide enough for most codes of the remarks, longer ones wrap */
-#Ape42_xmetar_metar .xmetar-label {
+#Ape42_metar2_metar .metar2-label {
     box-sizing: border-box;
     width: 110px;
     padding-right: 6px;
     word-wrap: break-word;
 }
 
-#Ape42_xmetar_airport_name {
+#Ape42_metar2_airport_name {
     flex: 1 1 0;
     font-weight: bold;
 }
 
-#Ape42_xmetar .xmetar-badge {
+#Ape42_metar2 .metar2-badge {
     flex: 0 0 auto;
     width: 48px;
     height: 20px;

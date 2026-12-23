@@ -1,0 +1,10 @@
+METAR2 FOR FLOW PRO - VERSION 2.0.1
+Changes since version 2.0.0
+
+CHANGED
+- The widget has a new name: Metar2
+- New commands in the Otto search bar: "metar2" and the short form "m2" replace the old ones
+
+IMPORTANT WHEN UPDATING
+- The folder of the widget has a new name, too. Delete the folder of the old version from your Community folder, or both versions are active.
+- The settings of the widget may be back to their defaults.

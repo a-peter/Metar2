@@ -1,6 +1,6 @@
-xMETAR FOR FLOW PRO
+METAR2 FOR FLOW PRO
 
-xMETAR is a widget for Flow Pro by //42 (Parallel 42). Type "xm" and an ICAO code into the Otto search bar, and the widget turns the METAR into a picture you understand at a glance: where the wind comes from, how the runways lie and how high the clouds are. You need no knowledge of METAR codes, because the widget also explains the report in plain text.
+Metar2 is a widget for Flow Pro by //42 (Parallel 42). Type "m2" and an ICAO code into the Otto search bar, and the widget turns the METAR into a picture you understand at a glance: where the wind comes from, how the runways lie and how high the clouds are. You need no knowledge of METAR codes, because the widget also explains the report in plain text.
 
 All data comes from the simulator. The widget uses no internet service.
 
@@ -33,14 +33,14 @@ Made for daily use
 
 COMMANDS IN THE OTTO SEARCH BAR
 
-Use "xmetar" or the short form "xm":
+Use "metar2" or the short form "m2":
 
-xm EDDF    METAR of an airport
-xm .       METAR at your current position
-xm ?       List of nearby airports
-xm +       Show the widget
-xm -       Hide the widget
-xm *       Show or hide the widget
+m2 EDDF    METAR of an airport
+m2 .       METAR at your current position
+m2 ?       List of nearby airports
+m2 +       Show the widget
+m2 -       Hide the widget
+m2 *       Show or hide the widget
 
 Drag the METAR text to move the widget.
 
@@ -53,9 +53,9 @@ The settings of the widget in Flow include the units, the number of nearby airpo
 INSTALLATION
 
 1. Close the simulator.
-2. If you have an older version, delete the folder p42-util-flow-ape42_3060-xmetar from your Community folder.
+2. If you have an older version, delete its folder from your Community folder. Up to version 2.0.0, the folder had a different name, so it is not replaced automatically.
 3. Unzip the download into the Community folder.
-4. Start the simulator and open Flow. You find xMETAR in the COMMUNITY directory of the editor mode.
+4. Start the simulator and open Flow. You find Metar2 in the COMMUNITY directory of the editor mode.
 
 
 GOOD TO KNOW
@@ -63,12 +63,12 @@ GOOD TO KNOW
 - Flow Pro is required. It is a separate product by //42 (Parallel 42), who are not responsible for this widget.
 - For simulator use only, not for real-world flight planning.
 - The translations have not been checked by native speakers in every language. Corrections are welcome.
-- There is also a version of xMETAR for the default EFB tablet of MSFS 2024, which does not need Flow Pro.
+- The same functions are available as an app for the default EFB tablet of MSFS 2024, which does not need Flow Pro.
 
 
 SOURCE CODE AND FEEDBACK
 
-xMETAR is free and open source (MIT license):
+Metar2 is free and open source (MIT license):
 https://github.com/a-peter/xMetar
 
 METAR parsing is adapted from metar-parser by Frank Boës (MIT license).

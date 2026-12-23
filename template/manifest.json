@@ -1,15 +1,15 @@
 {
     "dependencies": [],
     "content_type": "MISC",
-    "title": "Flow Scripts by Ape42_3060 - METAR2",
+    "title": "Flow Scripts by Ape42_3060 - Metar2",
     "manufacturer": "",
     "creator": "ape42_3060",
-    "package_version": "2.0.0",
+    "package_version": "2.0.1",
     "minimum_game_version": "1.0.0",
     "release_notes": {
         "neutral": {
-            "LastUpdate": "True-to-scale runway map, realistic clouds, HUD mode, buttons for units, all radio frequencies, explanation of US remarks, weather preset notice and all languages of the simulator",
-            "OlderHistory": "Added support for airports without runways (e.g. helipads) by drawing a helipad symbol instead of runways. Added human-readable METAR breakdown to search result"
+            "LastUpdate": "New name Metar2 and new search commands metar2 and m2",
+            "OlderHistory": "True-to-scale runway map, realistic clouds, HUD mode, buttons for units, all radio frequencies, explanation of US remarks, weather preset notice and all languages of the simulator. Added support for airports without runways (e.g. helipads) by drawing a helipad symbol instead of runways. Added human-readable METAR breakdown to search result"
         }
     }
 }

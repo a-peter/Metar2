@@ -1,6 +1,6 @@
-# xMETAR for Flow Pro
+# Metar2 for Flow Pro
 
-This is an addon for Flow Pro by //42 (Parallel 42). It adds the command _xmetar_ and _xm_ to the _Otto Search Bar_ of Flow Pro.
+This is an addon for Flow Pro by //42 (Parallel 42). It adds the commands _metar2_ and _m2_ to the _Otto Search Bar_ of Flow Pro.
 With this command you can get METAR information for any airport in the sim. If the airport does not have a METAR message, the
 widget takes the one nearest to the airport.
 

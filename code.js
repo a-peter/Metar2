@@ -1,18 +1,18 @@
 // Shown in the widget. The release build replaces it with the version of the Git tag.
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 // Author: Ape42
-// Description: xMETAR widget for Flow Pro - displays METAR information for a given ICAO code including wind and cloud diagram.
-// Usage: Type "xmetar &lt;ICAO&gt;" in Flow Pro search to get METAR information for the given ICAO code.
-//        Type "xmetar -" to clear the widget display.
+// Description: Metar2 widget for Flow Pro - displays METAR information for a given ICAO code including wind and cloud diagram.
+// Usage: Type "metar2 &lt;ICAO&gt;" in Flow Pro search to get METAR information for the given ICAO code.
+//        Type "metar2 -" to clear the widget display.
 // Note: Copies the METAR string to clipboard when executed.
 // Note: METAR parsing adapted from https://github.com/fboes/metar-parser Copyright (c) 2019 Frank Boës
 
 // Global variables
 const debug_on = false;
-let xmetar_result = null;
+let metar2_result = null;
 let guid = 'df8f1874-245e-44b6-b017-0a69eeb5c231'
-let xmetar_result_uid = 'xmetar_result_uid';
-const prefixes = ['xmetar', 'xm'];
+let metar2_result_uid = 'metar2_result_uid';
+const prefixes = ['metar2', 'm2'];
 
 // Widget data
 const metar_mode = { airport: 0, position: 1 };
@@ -56,7 +56,7 @@ this.widgetStore = {
 this.$api.datastore.import(this.widgetStore);
 this.widgetStore.active = false; // Always start hidden — METAR data is not persisted between sessions
 
-// All texts. Keys and words are those of the EFB app xMetarEFB, except for "widget", "search", "summary" and "setting".
+// All texts. Keys and words are those of the EFB app METAR, except for "widget", "search", "summary" and "setting".
 // English is the template: it defines all keys and stands in for missing translations.
 const TEXTS = {
     en: {
@@ -304,7 +304,7 @@ const TEXTS = {
         'search.icao': 'Enter ICAO code to get METAR information',
         'search.position': 'Get METAR close to current aircraft position',
         'search.nearby': 'List nearby airports with distance and bearing',
-        'search.showHide': 'Shows, hides or toggles the xMETAR widget',
+        'search.showHide': 'Shows, hides or toggles the Metar2 widget',
         'search.airport': 'Distance: {distance} mi, Bearing: {bearing}, RWY {runway}: {length} ft',
         'summary.station': 'Station: {station}',
         'summary.time': 'Time: Day {day}, {time}Z ({local} local)',
@@ -592,7 +592,7 @@ const TEXTS = {
         'search.icao': 'ICAO-Code eingeben, um das METAR abzurufen',
         'search.position': 'METAR nahe der aktuellen Flugzeugposition abrufen',
         'search.nearby': 'Flughäfen in der Umgebung mit Entfernung und Richtung auflisten',
-        'search.showHide': 'Blendet das xMETAR-Widget ein, aus oder schaltet es um',
+        'search.showHide': 'Blendet das Metar2-Widget ein, aus oder schaltet es um',
         'search.airport': 'Entfernung: {distance} mi, Richtung: {bearing}, Piste {runway}: {length} ft',
         'summary.station': 'Station: {station}',
         'summary.time': 'Zeit: Tag {day}, {time}Z ({local} lokal)',
@@ -880,7 +880,7 @@ const TEXTS = {
         'search.icao': 'Introduzca un código OACI para obtener el METAR',
         'search.position': 'Obtener el METAR cercano a la posición actual del avión',
         'search.nearby': 'Mostrar aeropuertos cercanos con distancia y rumbo',
-        'search.showHide': 'Muestra, oculta o alterna el widget xMETAR',
+        'search.showHide': 'Muestra, oculta o alterna el widget Metar2',
         'search.airport': 'Distancia: {distance} mi, rumbo: {bearing}, pista {runway}: {length} ft',
         'summary.station': 'Estación: {station}',
         'summary.time': 'Hora: día {day}, {time}Z ({local} local)',
@@ -1168,7 +1168,7 @@ const TEXTS = {
         'search.icao': 'Hae METAR antamalla ICAO-koodi',
         'search.position': 'Hae METAR koneen nykyisen sijainnin läheltä',
         'search.nearby': 'Luettele lähistön lentoasemat, etäisyys ja suunta',
-        'search.showHide': 'Näyttää, piilottaa tai vaihtaa xMETAR-widgetin tilan',
+        'search.showHide': 'Näyttää, piilottaa tai vaihtaa Metar2-widgetin tilan',
         'search.airport': 'Etäisyys: {distance} mi, suunta: {bearing}, kiitotie {runway}: {length} ft',
         'summary.station': 'Asema: {station}',
         'summary.time': 'Aika: päivä {day}, {time}Z ({local} paikallista)',
@@ -1456,7 +1456,7 @@ const TEXTS = {
         'search.icao': 'Saisir un code OACI pour obtenir le METAR',
         'search.position': 'Obtenir le METAR proche de la position actuelle de l\'avion',
         'search.nearby': 'Lister les aéroports à proximité avec distance et relèvement',
-        'search.showHide': 'Affiche, masque ou bascule le widget xMETAR',
+        'search.showHide': 'Affiche, masque ou bascule le widget Metar2',
         'search.airport': 'Distance : {distance} mi, relèvement : {bearing}, piste {runway} : {length} ft',
         'summary.station': 'Station : {station}',
         'summary.time': 'Heure : jour {day}, {time}Z ({local} locale)',
@@ -1744,7 +1744,7 @@ const TEXTS = {
         'search.icao': 'Inserire un codice ICAO per ottenere il METAR',
         'search.position': 'Ottenere il METAR vicino alla posizione attuale dell\'aereo',
         'search.nearby': 'Elencare gli aeroporti nei dintorni con distanza e rilevamento',
-        'search.showHide': 'Mostra, nasconde o alterna il widget xMETAR',
+        'search.showHide': 'Mostra, nasconde o alterna il widget Metar2',
         'search.airport': 'Distanza: {distance} mi, rilevamento: {bearing}, pista {runway}: {length} ft',
         'summary.station': 'Stazione: {station}',
         'summary.time': 'Ora: giorno {day}, {time}Z ({local} locale)',
@@ -2032,7 +2032,7 @@ const TEXTS = {
         'search.icao': 'ICAOコードを入力してMETARを取得',
         'search.position': '航空機の現在地に近いMETARを取得',
         'search.nearby': '周辺の空港を距離と方位付きで表示',
-        'search.showHide': 'xMETARウィジェットを表示、非表示、または切り替え',
+        'search.showHide': 'Metar2ウィジェットを表示、非表示、または切り替え',
         'search.airport': '距離: {distance} mi、方位: {bearing}、滑走路 {runway}: {length} ft',
         'summary.station': '観測所: {station}',
         'summary.time': '時刻: {day}日 {time}Z (現地 {local})',
@@ -2320,7 +2320,7 @@ const TEXTS = {
         'search.icao': 'ICAO 코드를 입력하여 METAR 가져오기',
         'search.position': '항공기의 현재 위치와 가까운 METAR 가져오기',
         'search.nearby': '주변 공항을 거리와 방위와 함께 표시',
-        'search.showHide': 'xMETAR 위젯 표시, 숨기기 또는 전환',
+        'search.showHide': 'Metar2 위젯 표시, 숨기기 또는 전환',
         'search.airport': '거리: {distance} mi, 방위: {bearing}, 활주로 {runway}: {length} ft',
         'summary.station': '관측소: {station}',
         'summary.time': '시각: {day}일 {time}Z (현지 {local})',
@@ -2608,7 +2608,7 @@ const TEXTS = {
         'search.icao': 'Skriv inn en ICAO-kode for å hente METAR',
         'search.position': 'Hent METAR nær flyets gjeldende posisjon',
         'search.nearby': 'Vis flyplasser i nærheten med avstand og retning',
-        'search.showHide': 'Viser, skjuler eller veksler xMETAR-widgeten',
+        'search.showHide': 'Viser, skjuler eller veksler Metar2-widgeten',
         'search.airport': 'Avstand: {distance} mi, retning: {bearing}, bane {runway}: {length} ft',
         'summary.station': 'Stasjon: {station}',
         'summary.time': 'Tid: dag {day}, {time}Z ({local} lokal)',
@@ -2896,7 +2896,7 @@ const TEXTS = {
         'search.icao': 'Voer een ICAO-code in om de METAR op te halen',
         'search.position': 'METAR nabij de huidige vliegtuigpositie ophalen',
         'search.nearby': 'Vliegvelden in de omgeving met afstand en richting tonen',
-        'search.showHide': 'Toont, verbergt of wisselt de xMETAR-widget',
+        'search.showHide': 'Toont, verbergt of wisselt de Metar2-widget',
         'search.airport': 'Afstand: {distance} mi, richting: {bearing}, baan {runway}: {length} ft',
         'summary.station': 'Station: {station}',
         'summary.time': 'Tijd: dag {day}, {time}Z ({local} lokaal)',
@@ -3184,7 +3184,7 @@ const TEXTS = {
         'search.icao': 'Wpisz kod ICAO, aby pobrać METAR',
         'search.position': 'Pobierz METAR z okolic bieżącej pozycji samolotu',
         'search.nearby': 'Pokaż lotniska w okolicy z odległością i kierunkiem',
-        'search.showHide': 'Pokazuje, ukrywa lub przełącza widżet xMETAR',
+        'search.showHide': 'Pokazuje, ukrywa lub przełącza widżet Metar2',
         'search.airport': 'Odległość: {distance} mi, kierunek: {bearing}, pas {runway}: {length} ft',
         'summary.station': 'Stacja: {station}',
         'summary.time': 'Czas: dzień {day}, {time}Z ({local} lokalnie)',
@@ -3472,7 +3472,7 @@ const TEXTS = {
         'search.icao': 'Introduza um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
         'search.nearby': 'Listar aeroportos próximos com distância e rumo',
-        'search.showHide': 'Mostra, oculta ou alterna o widget xMETAR',
+        'search.showHide': 'Mostra, oculta ou alterna o widget Metar2',
         'search.airport': 'Distância: {distance} mi, rumo: {bearing}, pista {runway}: {length} ft',
         'summary.station': 'Estação: {station}',
         'summary.time': 'Hora: dia {day}, {time}Z ({local} local)',
@@ -3760,7 +3760,7 @@ const TEXTS = {
         'search.icao': 'Digite um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
         'search.nearby': 'Listar aeroportos próximos com distância e rumo',
-        'search.showHide': 'Mostra, oculta ou alterna o widget xMETAR',
+        'search.showHide': 'Mostra, oculta ou alterna o widget Metar2',
         'search.airport': 'Distância: {distance} mi, rumo: {bearing}, pista {runway}: {length} ft',
         'summary.station': 'Estação: {station}',
         'summary.time': 'Hora: dia {day}, {time}Z ({local} local)',
@@ -4048,7 +4048,7 @@ const TEXTS = {
         'search.icao': 'Введите код ICAO, чтобы получить METAR',
         'search.position': 'Получить METAR рядом с текущей позицией самолёта',
         'search.nearby': 'Показать ближайшие аэропорты с расстоянием и направлением',
-        'search.showHide': 'Показывает, скрывает или переключает виджет xMETAR',
+        'search.showHide': 'Показывает, скрывает или переключает виджет Metar2',
         'search.airport': 'Расстояние: {distance} mi, направление: {bearing}, ВПП {runway}: {length} ft',
         'summary.station': 'Станция: {station}',
         'summary.time': 'Время: {day}-е число, {time}Z ({local} местное)',
@@ -4336,7 +4336,7 @@ const TEXTS = {
         'search.icao': 'Ange en ICAO-kod för att hämta METAR',
         'search.position': 'Hämta METAR nära flygplanets aktuella position',
         'search.nearby': 'Lista flygplatser i närheten med avstånd och riktning',
-        'search.showHide': 'Visar, döljer eller växlar xMETAR-widgeten',
+        'search.showHide': 'Visar, döljer eller växlar Metar2-widgeten',
         'search.airport': 'Avstånd: {distance} mi, riktning: {bearing}, bana {runway}: {length} ft',
         'summary.station': 'Station: {station}',
         'summary.time': 'Tid: dag {day}, {time}Z ({local} lokal)',
@@ -4624,7 +4624,7 @@ const TEXTS = {
         'search.icao': 'METAR almak için ICAO kodu girin',
         'search.position': 'Uçağın mevcut konumuna yakın METAR\'ı al',
         'search.nearby': 'Yakındaki havalimanlarını mesafe ve yönle listele',
-        'search.showHide': 'xMETAR widget\'ını gösterir, gizler veya değiştirir',
+        'search.showHide': 'Metar2 widget\'ını gösterir, gizler veya değiştirir',
         'search.airport': 'Mesafe: {distance} mi, yön: {bearing}, pist {runway}: {length} ft',
         'summary.station': 'İstasyon: {station}',
         'summary.time': 'Saat: gün {day}, {time}Z (yerel {local})',
@@ -4912,7 +4912,7 @@ const TEXTS = {
         'search.icao': '输入ICAO代码以获取METAR',
         'search.position': '获取飞机当前位置附近的METAR',
         'search.nearby': '列出附近机场及其距离和方位',
-        'search.showHide': '显示、隐藏或切换xMETAR小部件',
+        'search.showHide': '显示、隐藏或切换Metar2小部件',
         'search.airport': '距离: {distance} mi，方位: {bearing}，跑道 {runway}: {length} ft',
         'summary.station': '气象站: {station}',
         'summary.time': '时间: {day}日 {time}Z (当地 {local})',
@@ -5077,7 +5077,7 @@ let shownLanguage = currentLanguage() + simLanguage();
 function applyLanguage() {
     if (!this.host_el) return;
     showPresetWarning.call(this);
-    this.host_el.querySelector('#Ape42_xmetar_frequencies .xmetar-title').textContent = t('heading.frequencies');
+    this.host_el.querySelector('#Ape42_metar2_frequencies .metar2-title').textContent = t('heading.frequencies');
     if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
     showNotice.call(this);
     if (this.ctx) doRender.call(this);
@@ -5086,7 +5086,7 @@ function applyLanguage() {
 // Shows this.notice below the METAR: the key of a text and its values, or null
 function showNotice() {
     if (!this.host_el) return;
-    this.host_el.querySelector('.xmetar-notice').textContent = this.notice ? t(...this.notice) : '';
+    this.host_el.querySelector('.metar2-notice').textContent = this.notice ? t(...this.notice) : '';
 }
 
 // Saves a setting of the details table and shows the result
@@ -5141,13 +5141,13 @@ function getPresetWarning() {
 
 function showPresetWarning() {
     if (!this.host_el) return;
-    this.host_el.querySelector('.xmetar-preset-warning').textContent = getPresetWarning.call(this);
+    this.host_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this);
 }
 
 // Marks the METAR line if a weather preset is active
 function showLiveWeather(live) {
     if (!this.metar_el) return;
-    const header = this.metar_el.querySelector('.xmetar-header');
+    const header = this.metar_el.querySelector('.metar2-header');
     if (live) {
         header.classList.remove('no_live_weather');
     } else {
@@ -5346,11 +5346,11 @@ function getMETAR(metar_raw, result, callback) {
         }
         doRender.call(this, this.metar);
     } catch (e) {
-        console.error('xMETAR: Error during rendering: ' + e);
+        console.error('Metar2: Error during rendering: ' + e);
     }
 
     if (this.widgetStore.keepOpen) {
-        debug_on && console.log('xMETAR: Keeping widget open after search');
+        debug_on && console.log('Metar2: Keeping widget open after search');
         callback([result]);
     }
 }
@@ -5568,27 +5568,27 @@ function bearingToCompass(bearing) {
 
 // Main search function for Flow Pro
 search(prefixes, (query, callback) => {
-    let xmetar_result = {
-        uid: xmetar_result_uid,
-        label: 'XMETAR &lt;ICAO&gt;',
+    let metar2_result = {
+        uid: metar2_result_uid,
+        label: 'METAR2 &lt;ICAO&gt;',
         subtext: t('search.icao'),
         execute: null
     };
-    let xmetar_result_current_position = {
-        uid: xmetar_result_uid + "_current_position",
-        label: 'XMETAR .',
+    let metar2_result_current_position = {
+        uid: metar2_result_uid + "_current_position",
+        label: 'METAR2 .',
         subtext: t('search.position'),
         execute: null
     };
-    let xmetar_result_airports = {
-        uid: xmetar_result_uid + "_airports",
-        label: 'XMETAR ?',
+    let metar2_result_airports = {
+        uid: metar2_result_uid + "_airports",
+        label: 'METAR2 ?',
         subtext: t('search.nearby'),
         execute: null
     };
-    let xmetar_result_show_hide = {
-        uid: xmetar_result_uid + "_show_hide",
-        label: 'xMETAR +|-|*',
+    let metar2_result_show_hide = {
+        uid: metar2_result_uid + "_show_hide",
+        label: 'Metar2 +|-|*',
         subtext: t('search.showHide'),
         execute: null
     };
@@ -5601,16 +5601,16 @@ search(prefixes, (query, callback) => {
     // test if query has sufficient parameters
     let data = query.toLowerCase().split(' ');
     if (data.length == 1 || !data[1] ) {
-        callback([xmetar_result, xmetar_result_current_position, xmetar_result_airports, xmetar_result_show_hide]);
+        callback([metar2_result, metar2_result_current_position, metar2_result_airports, metar2_result_show_hide]);
         return;
     }
     
     if (['-', '+', '*'].indexOf(data[1]) > -1) {
-        xmetar_result_show_hide.execute = () => {
+        metar2_result_show_hide.execute = () => {
             setActive.call(this, data[1] === '*' ? !this.widgetStore.active : data[1] === '+');
             this.$api.datastore.export(this.widgetStore);
         }
-        callback([xmetar_result_show_hide]);
+        callback([metar2_result_show_hide]);
         return true;
     }
 
@@ -5624,8 +5624,8 @@ search(prefixes, (query, callback) => {
                 .filter(a => a.runways.some(rwy => meters2feet(rwy.length) >= this.widgetStore.minRwyLengthFt))
                 .slice(0, this.widgetStore.maxAirportCount);
             if (filtered_airports.length == 0) {
-                xmetar_result_airports.subtext = '<p>' + t('status.noNearby', { length: this.widgetStore.minRwyLengthFt }) + '</p>';
-                results.push(xmetar_result_airports);
+                metar2_result_airports.subtext = '<p>' + t('status.noNearby', { length: this.widgetStore.minRwyLengthFt }) + '</p>';
+                results.push(metar2_result_airports);
                 callback(results);
                 return;
             }
@@ -5642,7 +5642,7 @@ search(prefixes, (query, callback) => {
                 let bearing_compass = bearingToCompass(bearing_deg);
                 // console.log(distance_m, bearing_deg, bearing_compass);
                 results.push({
-                    uid: xmetar_result_uid + '_airport_' + airport.icao,
+                    uid: metar2_result_uid + '_airport_' + airport.icao,
                     label: airport.icao + ' (' + airport.name + ')',
                     subtext: t('search.airport', {
                         distance: Math.round(distance_m.nauticalMiles),
@@ -5655,7 +5655,7 @@ search(prefixes, (query, callback) => {
                         this.airport = airport;
                         this.$api.weather.find_metar_from_coords(airport.lat, airport.lon, (metar_callback) => {
                             this.debug_on && console.log('METAR from airport ' + airport.icao + ': ' + JSON.stringify(metar_callback));
-                            getMETAR.call(this, metar_callback, xmetar_result_airports, callback);
+                            getMETAR.call(this, metar_callback, metar2_result_airports, callback);
                             return true;
                         });
                     }
@@ -5667,14 +5667,14 @@ search(prefixes, (query, callback) => {
             console.error('Failed finding nearby airports: ' + JSON.stringify(callback_failed));
         },
         true);
-        callback([xmetar_result_airports]);
+        callback([metar2_result_airports]);
         return true;
     }
 
     if (data[1] == '.') {
-        xmetar_result_current_position = {
-            uid: xmetar_result_uid,
-            label: 'XMETAR .',
+        metar2_result_current_position = {
+            uid: metar2_result_uid,
+            label: 'METAR2 .',
             subtext: t('search.position'),
             execute: () => {
                 const [lat, lon] = getAircraftPosition.call(this);
@@ -5685,7 +5685,7 @@ search(prefixes, (query, callback) => {
                         this.airport = callback_added[0];
                         this.$api.weather.find_metar_from_coords(lat, lon, (metar_callback) => {
                             this.debug_on && console.log('METAR from aircraft position: ' + JSON.stringify(metar_callback));
-                            getMETAR.call(this, metar_callback, xmetar_result_current_position, callback);
+                            getMETAR.call(this, metar_callback, metar2_result_current_position, callback);
                             return true;
                         });
                     }, (callback_removed) => {
@@ -5695,41 +5695,41 @@ search(prefixes, (query, callback) => {
                     true);
             }
         }
-        callback([xmetar_result_current_position]);
+        callback([metar2_result_current_position]);
         return true;
     }
     
     let icao = data[1].toUpperCase();
     if (icao == '' || icao.length < 3) {
-        xmetar_result.label = 'XMETAR ' + data[1];
+        metar2_result.label = 'METAR2 ' + data[1];
         is_note = false;
-        callback([xmetar_result]);
+        callback([metar2_result]);
         return;
     }
 
     // Try to find airport name for given ICAO code and append to label
     this.$api.airports.find_airport_by_icao(guid, data[1], (airports) => {
         if (airports && airports.length > 0) {
-            xmetar_result.label += ` (${airports[0].name}${airports[0].iata? ' / '+airports[0].iata : ''})`;
-            callback([xmetar_result]);
+            metar2_result.label += ` (${airports[0].name}${airports[0].iata? ' / '+airports[0].iata : ''})`;
+            callback([metar2_result]);
         }
     });
     
-    xmetar_result = {
-        uid: xmetar_result_uid,
-        label: 'XMETAR ' + data[1],
+    metar2_result = {
+        uid: metar2_result_uid,
+        label: 'METAR2 ' + data[1],
         subtext: t('search.icao'),
         execute: () => {
-            console.log('Executing XMETAR for ' + icao);
+            console.log('Executing METAR2 for ' + icao);
             this.mode = metar_mode.airport;
             this.$api.airports.find_airport_by_icao(guid, icao, (airports) => {
                 if (!airports || airports.length == 0) {
                     debug_on && console.log('No airport found for ICAO code ' + icao);
-                    xmetar_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
-                    xmetar_result.is_note = true;
+                    metar2_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
+                    metar2_result.is_note = true;
                     this.notice = ['status.noAirport', { ident: icao }]; // the widget keeps showing the last report
                     showNotice.call(this);
-                    callback([xmetar_result]);
+                    callback([metar2_result]);
                     return;
                 }
                 debug_on && console.log('Airport found: ' + airports[0].lat + ' - ' + airports[0].lon);
@@ -5738,7 +5738,7 @@ search(prefixes, (query, callback) => {
 
                 this.airport = airports[0];
                 this.$api.weather.find_metar_from_coords(this.airport.lat, this.airport.lon, (metar_callback) => {
-                    getMETAR.call(this, metar_callback, xmetar_result, callback);
+                    getMETAR.call(this, metar_callback, metar2_result, callback);
                     return true;
                 })
             })
@@ -5746,14 +5746,14 @@ search(prefixes, (query, callback) => {
         }
     };
     
-    callback([xmetar_result]);
+    callback([metar2_result]);
     return true;
 });
 
 // Executed when the tile in the wheel is hovered or selected
 // Shows the ICAO and airport name in the tile info area
 info(() => {
-    if (!this.icao) { return "xMETAR"; }
+    if (!this.icao) { return "Metar2"; }
     result = this.icao;
     if (this.icao != this.metar_icao) { result += `/${this.metar_icao}`; }
     result += `<br/>${this.airport_name && this.airport_name.substring(0,20) + (this.airport_name.length > 20 ? '...' : '')}`;
@@ -5777,7 +5777,7 @@ style(() => {
 const canvasWidth = 500;
 const canvasHeight = 260;
 
-// Cloud layers, taken over from the EFB app xMetarEFB
+// Cloud layers, taken over from the EFB app METAR
 const MAX_CLOUD_FT = 5000;
 /** Where clouds without a reported height are drawn, marked with '?'. */
 const UNKNOWN_BASE_FT = 2000;
@@ -5981,7 +5981,7 @@ function drawClouds(ctx, x, bottom, width, height, metar, outlined) {
     }
 }
 
-// Map of the runways, taken over from the EFB app xMetarEFB: true positions, directions and lengths,
+// Map of the runways, taken over from the EFB app METAR: true positions, directions and lengths,
 // scaled to fit into a square with north up.
 const mapSize = 240; // edge length of the square
 // Flow has no "Roboto-Bold". The fonts after it are for Asian languages; the Japanese one (Meiryobui) also has many
@@ -6263,7 +6263,7 @@ function drawHelipad(ctx, x, y) {
     drawText(ctx, 'H', x, y, 22);
 }
 
-// Wind, taken over from the EFB app xMetarEFB
+// Wind, taken over from the EFB app METAR
 const WIND_WIDTH = 78;
 const WIND_HEIGHT = 72;
 
@@ -6410,7 +6410,7 @@ function getColourState(metar) {
     return ["RED", colourStateColors["RED"]];
 }
 
-// Plain text for the coded groups of a METAR, taken over from the EFB app xMetarEFB.
+// Plain text for the coded groups of a METAR, taken over from the EFB app METAR.
 // The words follow the table "Present or forecast weather" of the DWD brochure METAR / TREND / TAF.
 function joinWords(words) {
     return words.length < 2 ? words.join('') : t('list.and', { list: words.slice(0, -1).join(', '), last: words[words.length - 1] });
@@ -6549,7 +6549,7 @@ function describeMetar(metarString) {
 }
 
 // Plain text for the remarks (everything after "RMK"), e.g. "PK WND 28045/15" -> "Peak wind 280° / 45 kt at 19:15Z",
-// taken over from the EFB app xMetarEFB. Source: FAA-H-8083-28A, Aviation Weather Handbook, 24.4.3.12 to 24.4.3.14.
+// taken over from the EFB app METAR. Source: FAA-H-8083-28A, Aviation Weather Handbook, 24.4.3.12 to 24.4.3.14.
 // The additive data, which the handbook only lists, follow the Federal Meteorological Handbook No. 1.
 const DIRECTION = '(?:NE|NW|SE|SW|N|E|S|W)';
 const PLACE = `(?:OHD|VC|DSNT|ALQDS|(?:\\d+ )?${DIRECTION}(?:-${DIRECTION})*)(?![A-Z0-9])`;
@@ -6838,8 +6838,8 @@ function getDetails(metar, airport, widgetStore) {
 function appendRows(content, rows) {
     for (const row of rows) {
         const row_el = document.createElement('div');
-        row_el.className = 'xmetar-row';
-        ['xmetar-label', 'xmetar-value'].forEach((className, index) => {
+        row_el.className = 'metar2-row';
+        ['metar2-label', 'metar2-value'].forEach((className, index) => {
             const cell = document.createElement('div');
             cell.className = className;
             cell.textContent = row[index];
@@ -6858,21 +6858,21 @@ function fillTable(table, rows) {
 // Fills the details table. Its buttons show the current setting and switch to the other one.
 function renderDetails() {
     const { tempInCelsius, qnhInHpa, showDA } = this.widgetStore;
-    fillTable(this.details_el.querySelector('.xmetar-table'), getDetails(this.metar, this.airport, this.widgetStore));
-    this.details_el.querySelector('#Ape42_xmetar_temp_unit').textContent = tempInCelsius ? '°C' : '°F';
-    this.details_el.querySelector('#Ape42_xmetar_qnh_unit').textContent = qnhInHpa ? 'hPa' : 'inHg';
-    this.details_el.querySelector('#Ape42_xmetar_da').textContent = t(showDA ? 'button.densityAltitudeOn' : 'button.densityAltitudeOff');
+    fillTable(this.details_el.querySelector('.metar2-table'), getDetails(this.metar, this.airport, this.widgetStore));
+    this.details_el.querySelector('#Ape42_metar2_temp_unit').textContent = tempInCelsius ? '°C' : '°F';
+    this.details_el.querySelector('#Ape42_metar2_qnh_unit').textContent = qnhInHpa ? 'hPa' : 'inHg';
+    this.details_el.querySelector('#Ape42_metar2_da').textContent = t(showDA ? 'button.densityAltitudeOn' : 'button.densityAltitudeOff');
 }
 
 // Fills the METAR section with the explanation of the report
 function fillMetarSection(section, metarString) {
     const { observed, supplementary } = describeMetar(metarString);
-    const content = section.querySelector('.xmetar-content');
+    const content = section.querySelector('.metar2-content');
     content.innerHTML = '';
     const appendGroup = (title, rows) => {
         if (rows.length === 0) return;
         const heading = document.createElement('div');
-        heading.className = 'xmetar-heading';
+        heading.className = 'metar2-heading';
         heading.textContent = title;
         content.appendChild(heading);
         appendRows(content, rows);
@@ -6912,20 +6912,20 @@ function renderHtml() {
     const airport = this.airport;
     const title = airport ? `${airport.icao} ${airport.name}` : t('widget.inAir');
     const name = airport && this.mode == metar_mode.position ? t('title.near', { airport: title }) : title;
-    this.host_el.querySelector('#Ape42_xmetar_airport_name').textContent = name;
-    showBadge(this.host_el.querySelector('#Ape42_xmetar_flight_category'), getFlightCategory(this.metar));
-    showBadge(this.host_el.querySelector('#Ape42_xmetar_colour_state'), getColourState(this.metar));
+    this.host_el.querySelector('#Ape42_metar2_airport_name').textContent = name;
+    showBadge(this.host_el.querySelector('#Ape42_metar2_flight_category'), getFlightCategory(this.metar));
+    showBadge(this.host_el.querySelector('#Ape42_metar2_colour_state'), getColourState(this.metar));
 
     fillMetarSection(this.metar_el, this.metar_string);
     renderDetails.call(this);
     const frequencies = getFrequencies(airport);
-    fillTable(this.frequencies_el.querySelector('.xmetar-content'), frequencies);
+    fillTable(this.frequencies_el.querySelector('.metar2-content'), frequencies);
     this.frequencies_el.style.display = frequencies.length > 0 ? '' : 'none';
 }
 
 function doRender() {
     if (!this.ctx) {
-        console.error('xMETAR: No canvas context for rendering');
+        console.error('Metar2: No canvas context for rendering');
         return;
     }
 
@@ -6966,14 +6966,14 @@ function initClicks() {
     };
 
     const controls = [
-        ['#Ape42_xmetar_close', () => setActive.call(this, false)],
-        ['#Ape42_xmetar_hud', () => setHud.call(this, !this.widgetStore.hud)],
-        ['#Ape42_xmetar_temp_unit', () => switchSetting('tempInCelsius')],
-        ['#Ape42_xmetar_qnh_unit', () => switchSetting('qnhInHpa')],
-        ['#Ape42_xmetar_da', () => switchSetting('showDA')],
-        ['#Ape42_xmetar_metar_toggle', () => toggleSection(this.metar_el, 'metarOpen')],
-        ['#Ape42_xmetar_details .xmetar-header', () => toggleSection(this.details_el, 'detailsOpen')],
-        ['#Ape42_xmetar_frequencies .xmetar-header', () => toggleSection(this.frequencies_el, 'frequenciesOpen')],
+        ['#Ape42_metar2_close', () => setActive.call(this, false)],
+        ['#Ape42_metar2_hud', () => setHud.call(this, !this.widgetStore.hud)],
+        ['#Ape42_metar2_temp_unit', () => switchSetting('tempInCelsius')],
+        ['#Ape42_metar2_qnh_unit', () => switchSetting('qnhInHpa')],
+        ['#Ape42_metar2_da', () => switchSetting('showDA')],
+        ['#Ape42_metar2_metar_toggle', () => toggleSection(this.metar_el, 'metarOpen')],
+        ['#Ape42_metar2_details .metar2-header', () => toggleSection(this.details_el, 'detailsOpen')],
+        ['#Ape42_metar2_frequencies .metar2-header', () => toggleSection(this.frequencies_el, 'frequenciesOpen')],
     ].map(([selector, action]) => ({ element: this.host_el.querySelector(selector), action }));
 
     // Flow doesn't always deliver the clicked element as e.target, so find it by coordinates
@@ -6984,25 +6984,35 @@ function initClicks() {
 
     // The mouse must go down and up on the same control, so moving the widget never triggers one
     let pressed;
-    this.host_el.addEventListener('mousedown', (e) => {
+    const onMouseDown = (e) => {
         pressed = findControl(e);
-    }, true);
-
-    this.host_el.addEventListener('click', (e) => {
+    };
+    const onClick = (e) => {
         if (!pressed || findControl(e) !== pressed) return;
         pressed.action();
         this.$api.datastore.export(this.widgetStore);
-    });
+    };
+
+    // Flow can call html_created() again for the same element, for example after the code was reloaded.
+    // With the old listeners still in place, every click would count twice and undo itself.
+    const el = this.host_el;
+    if (el.removeClicks) el.removeClicks();
+    el.addEventListener('mousedown', onMouseDown, true);
+    el.addEventListener('click', onClick);
+    el.removeClicks = () => {
+        el.removeEventListener('mousedown', onMouseDown, true);
+        el.removeEventListener('click', onClick);
+    };
 }
 
 html_created(el => {
-    this.host_el = el.querySelector('#Ape42_xmetar');
-    this.canvas = el.querySelector('#Ape42_xmetar_canvas');
-    this.metar_line = el.querySelector('#Ape42_xmetar_container');
-    this.metar_el = el.querySelector('#Ape42_xmetar_metar');
-    this.details_el = el.querySelector('#Ape42_xmetar_details');
-    this.frequencies_el = el.querySelector('#Ape42_xmetar_frequencies');
-    el.querySelector('#Ape42_xmetar_version').textContent = 'v' + VERSION;
+    this.host_el = el.querySelector('#Ape42_metar2');
+    this.canvas = el.querySelector('#Ape42_metar2_canvas');
+    this.metar_line = el.querySelector('#Ape42_metar2_container');
+    this.metar_el = el.querySelector('#Ape42_metar2_metar');
+    this.details_el = el.querySelector('#Ape42_metar2_details');
+    this.frequencies_el = el.querySelector('#Ape42_metar2_frequencies');
+    el.querySelector('#Ape42_metar2_version').textContent = 'v' + VERSION;
 
     showLiveWeather.call(this, this.widgetStore.isLiveWeather);
     setSectionOpen(this.metar_el, this.widgetStore.metarOpen);
@@ -7014,12 +7024,12 @@ html_created(el => {
     initClicks.call(this);
 
     if (!this.canvas) {
-        console.error('xMETAR: Canvas not found');
+        console.error('Metar2: Canvas not found');
         return;
     }
     this.ctx = this.canvas.getContext('2d');
     if (!this.ctx) {
-        console.error('xMETAR: Canvas context not found');
+        console.error('Metar2: Canvas context not found');
         return;
     }
 
@@ -7029,11 +7039,11 @@ html_created(el => {
         this.canvas.width = Math.round(canvasWidth * dpr);
         this.canvas.height = Math.round(canvasHeight * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        debug_on && console.log(`xMETAR: Set HiDPI scaling with DPR=${dpr}`);
+        debug_on && console.log(`Metar2: Set HiDPI scaling with DPR=${dpr}`);
     } catch (e) {
-        debug_on && console.error('xMETAR: Error setting HiDPI scaling: ' + e);
+        debug_on && console.error('Metar2: Error setting HiDPI scaling: ' + e);
     }
 
-    debug_on && console.log('xMETAR: Canvas context initialized');
+    debug_on && console.log('Metar2: Canvas context initialized');
     doRender.call(this);
 });

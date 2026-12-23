@@ -1,12 +1,12 @@
 {
 	"content": [
 		{
-			"path": "ContentInfo/p42-util-flow-Ape42_3060-xmetar/Thumbnail.jpg",
+			"path": "ContentInfo/p42-util-flow-ape42_3060-metar2/Thumbnail.jpg",
 			"size": 6056,
 			"date": 134191942477216567
 		},
 		{
-			"path": "Flow/templates/p42-util-flow-Ape42_3060-xmetar.json",
+			"path": "Flow/templates/p42-util-flow-ape42_3060-metar2.json",
 			"size": 66409,
 			"date": 134191942477523842
 		}
