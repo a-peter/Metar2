@@ -4,31 +4,122 @@
     background-color: rgba(64, 64, 64, 0.5);
     overflow: hidden;
     pointer-events: all;
+    color: white;
+    font-family: Roboto-Regular, Meiryobui, NotoSansSC, Malgun, Arial, sans-serif; /* sans-serif alone lacks characters such as the degree sign in the sim */
+    font-size: 13px;
+    text-align: left;
 }
 
+/* No fixed height: the widget grows and shrinks with its sections. */
 #Ape42_xmetar.visible {
     display: flex;
     flex-direction: column;
 }
 
-#Ape42_xmetar_container {
-    color: white;
-    background-color: rgba(64, 64, 64, 0.5);
-    font-family: monospace;
-    font-size: 14px;
-    padding: 5px;
-    text-align: left;
-    border: 1px solid black;
-    min-height: 15%;
-    height: 15%;
-    max-height: 15%;
-    overflow: hidden;
+#Ape42_xmetar_canvas {
+    flex: 0 0 auto;
+    width: 500px;
+    height: 260px;
 }
 
-#Ape42_xmetar_container.no_live_weather {
+/* Collapsible sections: a click on the header shows or hides the content. */
+#Ape42_xmetar .xmetar-section {
+    flex: 0 0 auto;
+}
+
+#Ape42_xmetar .xmetar-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 5px;
+    background-color: rgba(64, 64, 64, 0.5);
+    border: 1px solid black;
+}
+
+#Ape42_xmetar .xmetar-header.no_live_weather {
     background-color: rgba(192, 0, 0, 0.5);
 }
 
-#Ape42_xmetar_canvas {
-    /* border: 2px solid white; */
+#Ape42_xmetar_container {
+    flex: 1 1 0;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+#Ape42_xmetar .xmetar-title {
+    flex: 1 1 0;
+    font-weight: bold;
+}
+
+#Ape42_xmetar .xmetar-arrow {
+    flex: 0 0 auto;
+    width: 0;
+    height: 0;
+    margin: 0 4px 0 8px;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid #ccc;
+}
+
+#Ape42_xmetar .open .xmetar-arrow {
+    transform: rotate(180deg);
+}
+
+#Ape42_xmetar .xmetar-content {
+    display: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 4px 8px;
+}
+
+#Ape42_xmetar .open .xmetar-content {
+    display: flex;
+}
+
+/* Tables: two label/value pairs side by side */
+#Ape42_xmetar .xmetar-row {
+    display: flex;
+    flex-direction: row;
+    width: 50%;
+    padding: 2px 0;
+}
+
+#Ape42_xmetar .xmetar-label {
+    flex: 0 0 auto;
+    width: 82px;
+    color: #ccc;
+}
+
+#Ape42_xmetar .xmetar-value {
+    flex: 1 1 0;
+    padding-right: 6px;
+}
+
+/* The explanation of the METAR needs the full width */
+#Ape42_xmetar .xmetar-heading {
+    width: 100%;
+    padding: 2px 0;
+    color: #e0e0ff;
+    font-weight: bold;
+}
+
+#Ape42_xmetar_metar .xmetar-row {
+    width: 100%;
+}
+
+#Ape42_xmetar_airport_name {
+    flex: 1 1 0;
+    color: #e0e0ff;
+    font-weight: bold;
+}
+
+#Ape42_xmetar .xmetar-badge {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 20px;
+    margin-left: 8px;
+    border-radius: 6px;
+    line-height: 20px;
+    font-weight: bold;
+    text-align: center;
 }

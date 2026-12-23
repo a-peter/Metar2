@@ -1,8 +1,30 @@
- <div 
+<div 
 	id="Ape42_xmetar" 
 	data-dragtarget="xmetar_widget" 
 	data-dragarea="xmetar_widget" 
-	style="position:absolute; width: 500px; height: 300px; pointer-events: all; justify-content: stretch; align-items: stretch;">
-    <div id="Ape42_xmetar_container">No METAR loaded</div>
-	<canvas id="Ape42_xmetar_canvas" width="500" height="300"></canvas>
+	style="position:absolute; width: 500px; pointer-events: all;">
+	<div id="Ape42_xmetar_metar" class="xmetar-section">
+		<div class="xmetar-header">
+			<div id="Ape42_xmetar_container">No METAR loaded</div>
+			<div class="xmetar-arrow"></div>
+		</div>
+		<div class="xmetar-content"></div>
+	</div>
+	<canvas id="Ape42_xmetar_canvas" width="500" height="260"></canvas>
+	<div id="Ape42_xmetar_details" class="xmetar-section">
+		<div class="xmetar-header">
+			<div id="Ape42_xmetar_airport_name"></div>
+			<div id="Ape42_xmetar_flight_category" class="xmetar-badge"></div>
+			<div id="Ape42_xmetar_colour_state" class="xmetar-badge"></div>
+			<div class="xmetar-arrow"></div>
+		</div>
+		<div class="xmetar-content"></div>
+	</div>
+	<div id="Ape42_xmetar_frequencies" class="xmetar-section">
+		<div class="xmetar-header">
+			<div class="xmetar-title">Frequencies</div>
+			<div class="xmetar-arrow"></div>
+		</div>
+		<div class="xmetar-content"></div>
+	</div>
 </div>

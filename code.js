@@ -17,6 +17,7 @@ const prefixes = ['xmetar', 'xm'];
 const metar_mode = { airport: 0, position: 1 };
 this.airport = null;
 this.metar = null;
+this.metar_string = null;
 this.mode = metar_mode.airport;
 
 // Wheel data
@@ -29,8 +30,9 @@ this.host_el = null;
 this.canvas = null;
 this.ctx = null;
 this.metar_line = null;
-this.canvasSize = 450;
-this.canvasHeight = this.canvasSize * 0.85;
+this.metar_el = null;
+this.details_el = null;
+this.frequencies_el = null;
 
 // Persistent storage for widget settings
 this.widgetStore = {
@@ -44,6 +46,9 @@ this.widgetStore = {
     copyMetarToClipboard: true,
     keepOpen: true,
     showWidgetAfterMetarFetch: true,
+    metarOpen: false,
+    detailsOpen: true,
+    frequenciesOpen: false,
 };
 this.$api.datastore.import(this.widgetStore);
 this.widgetStore.active = false; // Always start hidden — METAR data is not persisted between sessions
@@ -141,26 +146,21 @@ loop_1hz(() => {
     const weather = this.$api.weather.get_weather();
     const live = weather.sPresetName == 'TT:MENU.WEATHERTYPE_0DYNAMIC';
     if (live != this.widgetStore.isLiveWeather) {
-        if (this.metar_line) {
-            if (live) {
-                this.metar_line.classList.remove('no_live_weather');
-            } else {
-                this.metar_line.classList.add('no_live_weather');
-            }
-        }
+        showLiveWeather.call(this, live);
         this.widgetStore.isLiveWeather = live;
     }
 });
 
-// const resizeWidget = () => {
-//     if (this.host_el && this.canvas) {
-//         widget.style.width = `${canvasSize}px`;
-//         widget.style.height = `${canvasSize}px`;
-//         canvas.width = canvasSize;
-//         canvas.height = canvasSize;
-//     }
-// };
-
+// Marks the METAR line if a weather preset is active
+function showLiveWeather(live) {
+    if (!this.metar_el) return;
+    const header = this.metar_el.querySelector('.xmetar-header');
+    if (live) {
+        header.classList.remove('no_live_weather');
+    } else {
+        header.classList.add('no_live_weather');
+    }
+}
 
 // Helper conversion functions
 
@@ -356,7 +356,10 @@ run(() => {
         this.widgetStore.active = false;
     } else {
         if (!this.icao) {
-            this.$api.command.open_search(); 
+            // Center the search bar instead of opening it at the mouse cursor,
+            // which gets cut off when the mouse is outside the MSFS window.
+            this.$api.variables.set('L:P42_FLOW_SET_OTTO_CENTERED', 'number', 1);
+            // this.$api.command.open_search();
         } else {
             this.host_el.classList.add('visible');
             this.widgetStore.active = true;
@@ -394,6 +397,7 @@ function getMETAR(metar_raw, result, callback) {
     
     
     this.metar = parse_metar(metar_raw.metarString);
+    this.metar_string = metar_raw.metarString;
     console.log('Parsed METAR: ' + JSON.stringify(this.metar));
     // Check for live weather
     result.subtext = this.widgetStore.isLiveWeather ? '' : '<p>WARNING: Weather preset is active.</p>';
@@ -440,6 +444,8 @@ function getMETAR(metar_raw, result, callback) {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
+const pad3 = (n) => String(n).padStart(3, '0');
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function buildMetarSubtext(metar, airport, widgetStore) {
     let html = '';
@@ -529,29 +535,31 @@ function buildMetarSubtext(metar, airport, widgetStore) {
         html += '<p>' + elevLine + '</p>';
     }
 
-    if (airport && airport.frequencies && airport.frequencies.length > 0) {
-        const freqTypes = { 1: 'ATIS', 7: 'ATIS', 5: 'Ground', 6: 'Tower', 8: 'Approach' };
-        const typeOrder = ['ATIS', 'Ground', 'Tower', 'Approach'];
-        const grouped = {};
-        for (const f of airport.frequencies) {
-            const label = freqTypes[f.type];
-            if (!label) continue;
-            const freq  = f.freqMHz.toFixed(3);
-            if (!grouped[label]) grouped[label] = new Set();
-            grouped[label].add(freq);
+    const frequencies = getFrequencies(airport);
+    if (frequencies.length > 0) {
+        let table = '<table><tr><th ' + thStyle + '>Type</th><th ' + thStyleLast + '>Frequency</th></tr>';
+        for (const [label, value] of frequencies) {
+            table += '<tr><td ' + tdStyle + '>' + label + '</td><td>' + value + '</td></tr>';
         }
-        const rows = typeOrder.filter(label => grouped[label]);
-        if (rows.length > 0) {
-            let table = '<table><tr><th ' + thStyle + '>Type</th><th ' + thStyleLast + '>Frequency</th></tr>';
-            for (const label of rows) {
-                table += '<tr><td ' + tdStyle + '>' + label + '</td><td>' + [...grouped[label]].join(', ') + '</td></tr>';
-            }
-            table += '</table>';
-            html += table;
-        }
+        table += '</table>';
+        html += table;
     }
 
     return html;
+}
+
+// Returns the airport's frequencies as [type, 'frequency, frequency, ...'], each frequency once per type
+function getFrequencies(airport) {
+    const freqTypes = { 1: 'ATIS', 7: 'ATIS', 5: 'Ground', 6: 'Tower', 8: 'Approach' };
+    const typeOrder = ['ATIS', 'Ground', 'Tower', 'Approach'];
+    const grouped = {};
+    for (const f of (airport && airport.frequencies) || []) {
+        const label = freqTypes[f.type];
+        if (!label) continue;
+        if (!grouped[label]) grouped[label] = new Set();
+        grouped[label].add(f.freqMHz.toFixed(3));
+    }
+    return typeOrder.filter(label => grouped[label]).map(label => [label, [...grouped[label]].join(', ')]);
 }
 
 function getDistance(lat1, lon1, lat2, lon2) {
@@ -796,6 +804,7 @@ search(prefixes, (query, callback) => {
                 }
                 debug_on && console.log('Airport found: ' + airports[0].lat + ' - ' + airports[0].lon);
                 // debug_on && console.log(JSON.stringify(airports[0], null, 2));
+                console.log('Weather: ' + JSON.stringify(this.$api.weather.get_weather()));
 
                 this.airport = airports[0];
                 this.$api.weather.find_metar_from_coords(this.airport.lat, this.airport.lon, (metar_callback) => {
@@ -841,8 +850,9 @@ style(() => {
     }
 })
 
-// Constants for Canvas
-const font_size = 13;
+// Size of the canvas in CSS pixels, see code.css
+const canvasWidth = 500;
+const canvasHeight = 260;
 
 // Drawing functions
 const cloudCounts = {
@@ -1212,47 +1222,18 @@ function formatVisibility(visibility) {
     if (!visibility) return null;
 
     if (visibility.source == "m") {
-        if (visibility.m >= 9999) return "VIS >= 10 km";
-        return `VIS ${visibility.m} m`;
+        if (visibility.m >= 9999) return ">= 10 km";
+        return `${visibility.m} m`;
     } else if (visibility.source == "SM") {
         if (visibility.sm_original) {
-            return `VIS ${visibility.sm_original} SM`;
+            return `${visibility.sm_original} SM`;
         } else {
-            if (visibility.sm >= 10) return "VIS >= 10 SM";
-            return `VIS ${visibility.sm} SM`;
+            if (visibility.sm >= 10) return ">= 10 SM";
+            return `${visibility.sm} SM`;
         }
     } else {
-        return "VIS >= 10km";
+        return ">= 10 km";
     }
-}
-
-function drawVisibility(x, y, width, visibility) {
-    const text = formatVisibility(visibility);
-    if (!text) return;
-
-    this.ctx.save();
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = `${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-
-    this.ctx.fillText(text, x, y);
-    this.ctx.restore();
-}
-
-function drawAirportId(x, y, width, airport) {
-    this.ctx.save();
-    this.ctx.fillStyle = "#e0e0ff";
-    this.ctx.font = `bold ${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-
-    if (airport) {
-        this.ctx.fillText(`${this.mode == metar_mode.position ? 'Near: ' : ''}${airport.icao} ${airport.name}`, x, y);
-    } else {
-        this.ctx.fillText('In Air', x, y);
-    }
-    this.ctx.restore();
 }
 
 function calcRelativeHumidity(tempC, dewpointC) {
@@ -1265,61 +1246,6 @@ function calcRelativeHumidity(tempC, dewpointC) {
   return Math.round(100 * Math.exp(alphaTd - alphaT));
 }
 
-function drawTempDewRh(x, y, width, temp) {
-    const rh = calcRelativeHumidity(temp.temp.c, temp.dew.c);
-
-    this.ctx.save();
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = `${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-
-    let text = '';
-    if (this.widgetStore.tempInCelsius) {
-        text = `T/D ${Math.round(temp.temp.c)}/${Math.round(temp.dew.c)}C`;
-    } else {
-        text = `T/D ${Math.round(temp.temp.f)}/${Math.round(temp.temp.f)}F`;
-    }
-    this.ctx.fillText(text, x, y);
-
-    this.ctx.fillText(`RH ${rh}%`, x + 90, y);
-
-    this.ctx.restore();
-}
-
-function drawQnhAltimeter(x, y, width, pressure) {
-    // pressure = {'hpa': Number, 'inhg': Number}
-    this.ctx.save();
-
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = `${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-
-    let text = "";
-    if (this.widgetStore.qnhInHpa) {
-        text += `QNH ${Math.round(pressure.hpa)}`;
-    } else {
-        text += `QNH ${pressure.inhg.toFixed(2)}`
-    }
-
-    this.ctx.fillText(text, x, y);
-    this.ctx.restore();
-}
-
-function drawElevation(x, y, width, airport) {
-    this.ctx.save();
-
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = `${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-
-    let text = `ELEV ${Math.round(meters2feet(airport.altitude))} ft`;
-    this.ctx.fillText(text, x, y);
-    this.ctx.restore();
-}
-
 function calculateDensityAltitude(elevationFt, pressureHpa, tempC) {
     // NWS formula:
     // DA = PA + [120 x (OAT - ISA Temp)]
@@ -1328,24 +1254,6 @@ function calculateDensityAltitude(elevationFt, pressureHpa, tempC) {
     let pa = elevationFt + 27.3 * (1013.25 - pressureHpa); // Pressure Altitude
     let isaTemp = 15 - (0.00198 * pa); // ISA Temperature at elevation
     return pa + 118.8 * (tempC - isaTemp);
-}
-
-function drawDensityAltitude(x, y, width, metar) {
-    const tempC = metar.temp ? metar.temp.temp.c : null;
-    const tempF = metar.temp ? metar.temp.temp.f : null;
-    const pressureHpa = metar.press ? metar.press.hpa : null;
-    const elevationFt = this.airport ? meters2feet(this.airport.altitude) : 0;
-    if (tempC == null || pressureHpa == null) return;
-
-    const densityAltitudeFt = calculateDensityAltitude(elevationFt, pressureHpa, tempC);
-    this.ctx.save();
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = `${font_size}px sans-serif`;
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "top";
-    let text = `DA ${Math.round(densityAltitudeFt)} ft`;
-    this.ctx.fillText(text, x, y);
-    this.ctx.restore();
 }
 
 const flightCategoryColors = {
@@ -1394,34 +1302,253 @@ function getColourState(metar) {
     return ["RED", colourStateColors["RED"]];
 }
 
-function drawFlightCategoryBadge(x, y, category) {
-    const w = 48;
-    const h = 20;
-    const r = 6;
+// Plain text for the coded groups of a METAR, taken over from the EFB app xMetarEFB.
+// The words follow the table "Present or forecast weather" of the DWD brochure METAR / TREND / TAF.
+const weatherTexts = {
+    DZ: 'drizzle', RA: 'rain', SN: 'snow', SG: 'snow grains', IC: 'ice crystals', PL: 'ice pellets',
+    GR: 'hail', GS: 'small hail or snow pellets', UP: 'unknown precipitation',
+    BR: 'mist', FG: 'fog', FU: 'smoke', VA: 'volcanic ash', DU: 'widespread dust', SA: 'sand', HZ: 'haze', PY: 'spray',
+    PO: 'dust or sand whirls', SQ: 'squalls', FC: 'funnel cloud or tornado', SS: 'sandstorm', DS: 'duststorm',
+    MIFG: 'shallow fog', PRFG: 'partial fog', BCFG: 'patches of fog', FZFG: 'freezing fog',
+    FZDZ: 'freezing drizzle', FZRA: 'freezing rain', FZUP: 'unknown freezing precipitation',
+    DRSN: 'low drifting snow', DRSA: 'low drifting sand', DRDU: 'low drifting dust',
+    BLSN: 'blowing snow', BLSA: 'blowing sand', BLDU: 'blowing dust', BLPY: 'blowing spray',
+};
+// Without a sign, these are moderate; fog, for example, has no intensity.
+const moderateWeather = ['DZ', 'RA', 'SN', 'SG', 'PL', 'GR', 'GS', 'SS', 'DS', 'FZDZ', 'FZRA'];
+const cloudTexts = {
+    FEW: 'few clouds (1-2/8)', SCT: 'scattered clouds (3-4/8)', BKN: 'broken clouds (5-7/8)', OVC: 'overcast (8/8)',
+    '///': 'clouds of unknown amount',
+    CB: 'cumulonimbus (thundercloud)', TCU: 'towering cumulus',
+};
+const fixedTexts = {
+    CAVOK: 'visibility 10 km or more, no significant clouds or weather',
+    NSW: 'no significant weather', NSC: 'no significant clouds', NCD: 'no clouds detected',
+    SKC: 'sky clear', CLR: 'sky clear',
+};
+const trendTexts = {
+    TEMPO: 'Forecast (next 2 h), temporarily: ',
+    BECMG: 'Forecast (next 2 h), becoming: ',
+    NOSIG: 'Forecast (next 2 h): no significant changes',
+    FM: 'from', TL: 'until', AT: 'at',
+};
 
-    this.ctx.save();
-    this.ctx.fillStyle = category[1][0]; // || "#777";
+function joinWords(words) {
+    return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
+}
 
-    this.ctx.beginPath();
-    this.ctx.moveTo(x + r, y);
-    this.ctx.lineTo(x + w - r, y);
-    this.ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    this.ctx.lineTo(x + w, y + h - r);
-    this.ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    this.ctx.lineTo(x + r, y + h);
-    this.ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    this.ctx.lineTo(x, y + r);
-    this.ctx.quadraticCurveTo(x, y, x + r, y);
-    this.ctx.closePath();
-    this.ctx.fill();
+// Weather group such as "-DZRA", or null if it contains an unknown code
+function describeCondition(group) {
+    const match = group.match(/^(\+|-|VC|RE)?((?:[A-Z]{2})+)$/);
+    if (!match) return null;
+    const prefix = match[1] || '';
 
-    this.ctx.fillStyle = category[1][1]; // || "#fff";
-    this.ctx.font = `bold ${font_size}px sans-serif`;
-    this.ctx.textAlign = "center";
-    this.ctx.textBaseline = "middle";
-    this.ctx.fillText(category[0], x + w / 2, y + h / 2);
+    // Phenomena, where necessary with their descriptor, e.g. "RA" or "FZRA"
+    const phenomena = [];
+    let descriptor = '';
+    let showers = false;
+    let thunderstorm = false;
+    for (const code of match[2].match(/../g)) {
+        if (code === 'SH') showers = true;
+        else if (code === 'TS') thunderstorm = true;
+        else if (/^(MI|PR|BC|DR|BL|FZ)$/.test(code)) descriptor = code;
+        else if (weatherTexts[descriptor + code]) {
+            phenomena.push(descriptor + code);
+            descriptor = '';
+        } else return null;
+    }
+    if (descriptor) return null;
 
-    this.ctx.restore();
+    const isModerate = !prefix && phenomena.some(code => moderateWeather.includes(code));
+    const level = prefix === '-' ? 'light ' : prefix === '+' ? 'heavy ' : '';
+    const names = phenomena.map(code => weatherTexts[code]);
+    let text = '';
+    if (showers) {
+        text = (level || (isModerate ? 'moderate ' : '')) + 'showers' + (names.length ? ' of ' + joinWords(names) : '');
+    } else if (names.length) {
+        if (prefix === '+' && phenomena[0] === 'FC') names[0] = 'tornado or waterspout';
+        else names[0] = (level || (moderateWeather.includes(phenomena[0]) && isModerate ? 'moderate ' : '')) + names[0];
+        text = joinWords(names);
+    }
+    // The intensity belongs to the precipitation, not to the thunderstorm
+    if (thunderstorm) text = text ? 'thunderstorm with ' + text : level + 'thunderstorm';
+    if (prefix === 'VC') text += ' in the vicinity';
+    if (prefix === 'RE') text = 'recent ' + text;
+    return text;
+}
+
+// Cloud group such as "BKN014CB", or null for all other groups
+function describeClouds(group) {
+    // Amount or height may be missing ("BKN///CB", "//////CB"), which only matters for these cloud types
+    const match = group.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/) || group.match(/^(FEW|SCT|BKN|OVC|\/{3})(\d{3}|\/{3})(CB|TCU)$/);
+    if (!match) return null;
+    const height = match[2] === '///' ? 'unknown height' : Number(match[2]) * 100 + ' ft above airfield';
+    if (match[1] === 'VV') return 'sky obscured, vertical visibility ' + height;
+    return cloudTexts[match[1]] + ' at ' + height + (match[3] ? ', ' + cloudTexts[match[3]] : '');
+}
+
+// Weather, clouds and fixed codes, or null for all other groups
+function describeWeather(group) {
+    return fixedTexts[group] || describeClouds(group) || describeCondition(group);
+}
+
+// A group of a trend forecast; unknown ones are shown as they are
+function describeTrendGroup(group) {
+    const time = group.match(/^(FM|TL|AT)(\d\d)(\d\d)$/);
+    if (time) return trendTexts[time[1]] + ' ' + time[2] + ':' + time[3] + 'Z';
+    const weather = describeWeather(group);
+    if (weather) return weather;
+    const wind = group.match(/^(\d{3}|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)$/);
+    if (wind) {
+        const knots = (value) => Math.round(Number(value) * { KT: 1, MPS: 1.943844, KMH: 0.539957 }[wind[4]]);
+        return 'wind ' + formatWind({
+            degrees: wind[1] === 'VRB' ? 'VRB' : Number(wind[1]),
+            speed: knots(wind[2]),
+            gusts: wind[3] ? knots(wind[3]) : null,
+        });
+    }
+    if (/^\d{4}$/.test(group)) return 'visibility ' + (group === '9999' ? '>= 10 km' : Number(group) + ' m');
+    if (/^\d+(\/\d+)?SM$/.test(group)) return 'visibility ' + group.replace('SM', ' SM');
+    return group;
+}
+
+// Returns pairs of code and meaning. "observed" is the current weather in the order of the report,
+// "supplementary" are recent weather, trend forecast and remarks.
+function describeMetar(metarString) {
+    const observed = [];
+    const supplementary = [];
+    let trend = null;
+    const endTrend = () => {
+        if (trend) supplementary.push([trend.code, trendTexts[trend.code] + trend.groups.map(describeTrendGroup).join('; ')]);
+        trend = null;
+    };
+
+    const [report, ...remarks] = metarString.trim().split(/\s+RMK\s+/);
+    for (const group of report.replace(/^(METAR|SPECI)\s+/, '').replace(/^COR\s+/, '').split(/\s+/).slice(1)) {
+        if (group === 'TEMPO' || group === 'BECMG') {
+            endTrend();
+            trend = { code: group, groups: [] };
+        } else if (group === 'NOSIG') {
+            endTrend();
+            supplementary.push([group, trendTexts.NOSIG]);
+        } else if (trend) {
+            trend.groups.push(group);
+        } else {
+            const text = describeWeather(group);
+            if (text) (/^RE/.test(group) ? supplementary : observed).push([group, capitalize(text)]);
+        }
+    }
+    endTrend();
+    if (remarks.length > 0) supplementary.push(['RMK', remarks.join(' ')]);
+    return { observed, supplementary };
+}
+
+function formatWind(wind) {
+    if (wind.speed === 0 && !wind.gusts) return 'calm';
+    let text = (wind.degrees === 'VRB' ? 'variable' : pad3(wind.degrees) + '°') + ' / ' + wind.speed + ' kt';
+    if (wind.gusts) text += ', gusts ' + wind.gusts + ' kt';
+    if (wind.from != null && wind.to != null) text += ' (' + pad3(wind.from) + '°–' + pad3(wind.to) + '°)';
+    return text;
+}
+
+function formatCloud(layer) {
+    return layer.height == null ? layer.code : layer.code + ' ' + layer.height + ' ft';
+}
+
+// Returns the rows of the details table as [label, value]
+function getDetails(metar, airport, widgetStore) {
+    const rows = [];
+    if (metar.time) {
+        rows.push(['Observed', pad2(metar.time.getUTCHours()) + ':' + pad2(metar.time.getUTCMinutes()) + 'Z (day ' + metar.time.getUTCDate() + ')']);
+    }
+    if (metar.wind) rows.push(['Wind', capitalize(formatWind(metar.wind))]);
+    if (metar.visibility) rows.push(['Visibility', formatVisibility(metar.visibility)]);
+    if (metar.clouds.length > 0) rows.push(['Clouds', metar.clouds.map(formatCloud).join(', ')]);
+    if (metar.temp) {
+        const unit = widgetStore.tempInCelsius ? 'c' : 'f';
+        const degrees = (value) => Math.round(value[unit]) + '°' + unit.toUpperCase();
+        rows.push(['Temp / Dew', degrees(metar.temp.temp) + ' / ' + degrees(metar.temp.dew)]);
+        rows.push(['Humidity', calcRelativeHumidity(metar.temp.temp.c, metar.temp.dew.c) + ' %']);
+    }
+    if (metar.press) {
+        rows.push(['QNH', widgetStore.qnhInHpa ? Math.round(metar.press.hpa) + ' hPa' : metar.press.inhg.toFixed(2) + ' inHg']);
+    }
+    if (airport && airport.altitude != null) {
+        const elevationFt = meters2feet(airport.altitude);
+        rows.push(['Elevation', Math.round(elevationFt) + ' ft']);
+        if (widgetStore.showDA && metar.press && metar.temp) {
+            rows.push(['Density alt.', Math.round(calculateDensityAltitude(elevationFt, metar.press.hpa, metar.temp.temp.c)) + ' ft']);
+        }
+    }
+    return rows;
+}
+
+// Appends [label, value] rows to the content of a section
+function appendRows(content, rows) {
+    for (const row of rows) {
+        const row_el = document.createElement('div');
+        row_el.className = 'xmetar-row';
+        ['xmetar-label', 'xmetar-value'].forEach((className, index) => {
+            const cell = document.createElement('div');
+            cell.className = className;
+            cell.textContent = row[index];
+            row_el.appendChild(cell);
+        });
+        content.appendChild(row_el);
+    }
+}
+
+// Fills a section with [label, value] rows
+function fillSection(section, rows) {
+    const content = section.querySelector('.xmetar-content');
+    content.innerHTML = '';
+    appendRows(content, rows);
+}
+
+// Fills the METAR section with the explanation of the report
+function fillMetarSection(section, metarString) {
+    const { observed, supplementary } = describeMetar(metarString);
+    const content = section.querySelector('.xmetar-content');
+    content.innerHTML = '';
+    const appendGroup = (title, rows) => {
+        if (rows.length === 0) return;
+        const heading = document.createElement('div');
+        heading.className = 'xmetar-heading';
+        heading.textContent = title;
+        content.appendChild(heading);
+        appendRows(content, rows);
+    };
+    appendGroup('Current weather', observed.length > 0 ? observed : [['', 'No weather or clouds reported']]);
+    appendGroup('Supplementary information', supplementary);
+}
+
+function setSectionOpen(section, open) {
+    if (open) {
+        section.classList.add('open');
+    } else {
+        section.classList.remove('open');
+    }
+}
+
+function showBadge(badge, category) {
+    badge.textContent = category[0];
+    badge.style.backgroundColor = category[1][0];
+    badge.style.color = category[1][1];
+}
+
+// Fills everything outside the canvas
+function renderHtml() {
+    const airport = this.airport;
+    const name = airport ? `${this.mode == metar_mode.position ? 'Near: ' : ''}${airport.icao} ${airport.name}` : 'In Air';
+    this.host_el.querySelector('#Ape42_xmetar_airport_name').textContent = name;
+    showBadge(this.host_el.querySelector('#Ape42_xmetar_flight_category'), getFlightCategory(this.metar));
+    showBadge(this.host_el.querySelector('#Ape42_xmetar_colour_state'), getColourState(this.metar));
+
+    fillMetarSection(this.metar_el, this.metar_string);
+    fillSection(this.details_el, getDetails(this.metar, airport, this.widgetStore));
+    const frequencies = getFrequencies(airport);
+    fillSection(this.frequencies_el, frequencies);
+    this.frequencies_el.style.display = frequencies.length > 0 ? '' : 'none';
 }
 
 function doRender() {
@@ -1432,7 +1559,9 @@ function doRender() {
 
     // Clear canvas
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    
+
+    if (this.metar) renderHtml.call(this);
+
     const radius = 120;
     const cx = radius + 10;
     const cy = radius + 10;
@@ -1447,32 +1576,60 @@ function doRender() {
                 drawHelipad.call(this, cx, cy, radius);
             }
         }
-        drawWind.call(this, cx, cy, radius, this.metar.wind, 50); // ok
-        
-        const lineHeight = 17, start = 183, xPos = cx + radius + 10;
-        // console.log(xPos);
-
-        drawCloudDiagram.call(this, 290, 175, 170, 150, this.metar.clouds); // ok
-        
-        drawTempDewRh.call(this, xPos, start, 170, this.metar.temp); // ok
-        drawQnhAltimeter.call(this, xPos, start + lineHeight, 170, this.metar.press); // ok
-        drawElevation.call(this, xPos + 90, start + lineHeight, 270, this.airport); // ok
-        drawVisibility.call(this, xPos, start + 2 * lineHeight, 170, this.metar.visibility); // ok
-        if (this.widgetStore.showDA) {
-            drawDensityAltitude.call(this, xPos + 90, start + 2 * lineHeight, 170, this.metar); // ok
-        }
-        drawAirportId.call(this, xPos, start + 3 * lineHeight, 170, this.airport); // ok
-        
-        drawFlightCategoryBadge.call(this, 440, 183, getFlightCategory(this.metar)); // ok
-        drawFlightCategoryBadge.call(this, 440, 211, getColourState(this.metar)); // ok
+        if (this.metar.wind) drawWind.call(this, cx, cy, radius, this.metar.wind, 50);
+        drawCloudDiagram.call(this, 290, 240, 170, 210, this.metar.clouds);
     }
     drawCompassRose.call(this, cx, cy, radius);
+}
+
+// Shows or hides a section when its header is clicked
+function initSectionToggles() {
+    // Remember where the mouse went down, so moving the widget isn't taken as a click
+    const dragPx = 4;
+    let downX = 0;
+    let downY = 0;
+    this.host_el.addEventListener('mousedown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+    }, true);
+
+    // Clicks arrive with the widget itself as target (Flow's drag handling),
+    // so find the header by coordinates instead of relying on e.target
+    const isOnHeader = (e, section) => {
+        const r = section.querySelector('.xmetar-header').getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    };
+
+    const toggleIfClicked = (e, section, setting) => {
+        if (!isOnHeader(e, section)) return false;
+        this.widgetStore[setting] = !this.widgetStore[setting];
+        setSectionOpen(section, this.widgetStore[setting]);
+        this.$api.datastore.export(this.widgetStore);
+        return true;
+    };
+
+    this.host_el.addEventListener('click', (e) => {
+        if (Math.abs(e.clientX - downX) > dragPx || Math.abs(e.clientY - downY) > dragPx) return;
+        toggleIfClicked(e, this.metar_el, 'metarOpen')
+            || toggleIfClicked(e, this.details_el, 'detailsOpen')
+            || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen');
+    });
 }
 
 html_created(el => {
     this.host_el = el.querySelector('#Ape42_xmetar');
     this.canvas = el.querySelector('#Ape42_xmetar_canvas');
     this.metar_line = el.querySelector('#Ape42_xmetar_container');
+    this.metar_el = el.querySelector('#Ape42_xmetar_metar');
+    this.details_el = el.querySelector('#Ape42_xmetar_details');
+    this.frequencies_el = el.querySelector('#Ape42_xmetar_frequencies');
+
+    showLiveWeather.call(this, this.widgetStore.isLiveWeather);
+    setSectionOpen(this.metar_el, this.widgetStore.metarOpen);
+    setSectionOpen(this.details_el, this.widgetStore.detailsOpen);
+    setSectionOpen(this.frequencies_el, this.widgetStore.frequenciesOpen);
+    this.frequencies_el.style.display = 'none'; // until an airport with frequencies is loaded
+    initSectionToggles.call(this);
 
     if (!this.canvas) {
         console.error('xMETAR: Canvas not found');
@@ -1487,12 +1644,8 @@ html_created(el => {
     // HiDPI scaling
     try {
         const dpr = this.host_el.devicePixelRatio || 1;
-        const cssWidth = this.canvas.clientWidth || 500;
-        const cssHeight = this.canvas.clientHeight || 340;
-        this.canvas.width = Math.round(cssWidth * dpr);
-        this.canvas.height = Math.round(cssHeight * dpr);
-        this.canvas.style.width = cssWidth + 'px';
-        this.canvas.style.height = cssHeight + 'px';
+        this.canvas.width = Math.round(canvasWidth * dpr);
+        this.canvas.height = Math.round(canvasHeight * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         debug_on && console.log(`xMETAR: Set HiDPI scaling with DPR=${dpr}`);
     } catch (e) {
