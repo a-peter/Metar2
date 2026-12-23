@@ -114,6 +114,16 @@
     display: block;
 }
 
+/* Where the METAR comes from if it is not the airport's own one, or that an airport was not found */
+#Ape42_xmetar .xmetar-notice {
+    margin-top: 3px;
+    color: #ffd98a;
+}
+
+#Ape42_xmetar .xmetar-notice:empty {
+    display: none;
+}
+
 /* The widget is moved with this area, so it fills the header up to the buttons */
 #Ape42_xmetar .xmetar-report {
     display: flex;

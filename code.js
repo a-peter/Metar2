@@ -5079,7 +5079,14 @@ function applyLanguage() {
     this.host_el.querySelector('.xmetar-preset-warning').textContent = t('widget.preset');
     this.host_el.querySelector('#Ape42_xmetar_frequencies .xmetar-title').textContent = t('heading.frequencies');
     if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
+    showNotice.call(this);
     if (this.ctx) doRender.call(this);
+}
+
+// Shows this.notice below the METAR: the key of a text and its values, or null
+function showNotice() {
+    if (!this.host_el) return;
+    this.host_el.querySelector('.xmetar-notice').textContent = this.notice ? t(...this.notice) : '';
 }
 
 // Saves a setting of the details table and shows the result
@@ -5099,13 +5106,28 @@ loop_1hz(() => {
         applyLanguage.call(this);
     }
 
-    const weather = this.$api.weather.get_weather();
-    const live = weather.sPresetName == 'TT:MENU.WEATHERTYPE_0DYNAMIC';
+    const weather = askForWeather.call(this);
+    if (!weather) return;
+    const live = weather.index === 0;
     if (live != this.widgetStore.isLiveWeather) {
         showLiveWeather.call(this, live);
         this.widgetStore.isLiveWeather = live;
     }
 });
+
+// The active weather preset. Flow only keeps the last one the simulator has reported, and the simulator can lose
+// Flow's registration for it. So this asks again and again, and registers anew if there was no answer.
+function askForWeather() {
+    const weather = this.$api.weather.get_weather();
+    this.weather_age = weather && weather !== this.last_weather ? 0 : (this.weather_age || 0) + 1; // each answer is a new object
+    this.last_weather = weather;
+    if (this.weather_age >= 3) {
+        this.weather_age = 0;
+        Coherent.trigger('ADD_VIEW_LISTENER', 'JS_LISTENER_WEATHER', window.location.pathname);
+    }
+    Coherent.trigger('EVENT_TO_VIEW_LISTENER', 'JS_LISTENER_WEATHER', 'ASK_UPDATE_PRESET');
+    return weather;
+}
 
 // Marks the METAR line if a weather preset is active
 function showLiveWeather(live) {
@@ -5240,6 +5262,14 @@ function getAircraftPosition() {
     return [rad2Deg(latitude), rad2Deg(longitude)];
 }
 
+// Says which station the METAR comes from if it is not the airport's own one: the key of a text and its values, or null
+function getStationNotice(station) {
+    if (this.airport && this.airport.icao == station) return null;
+    return this.airport && this.mode == metar_mode.airport
+        ? ['status.otherStation', { ident: this.airport.icao, station }]
+        : ['status.positionStation', { station }];
+}
+
 const italic = (text) => '<i>' + text + '</i>';
 
 function getMETAR(metar_raw, result, callback) {
@@ -5269,15 +5299,15 @@ function getMETAR(metar_raw, result, callback) {
     
     if (this.airport) {
         console.log(`Requested ICAO: ${this.airport.icao}, METAR ICAO: ${metar_raw.icao}`);
-        if (this.mode == metar_mode.airport && this.airport.icao != metar_raw.icao) {
-            result.subtext += '<p>' + t('status.otherStation', { ident: italic(this.airport.icao), station: italic(metar_raw.icao) }) + '</p>';
-        } else if (this.airport.icao != metar_raw.icao) {
-            result.subtext += '<p>' + t('status.positionStation', { station: italic(metar_raw.icao) }) + '</p>';
-        }
     }
-    if (!this.airport) {
-        result.subtext = '<p>' + t('status.positionStation', { station: italic(metar_raw.icao) }) + '</p>';
+    this.notice = getStationNotice.call(this, metar_raw.icao);
+    if (this.notice) {
+        const [key, values] = this.notice;
+        const marked = {};
+        Object.keys(values).forEach((name) => { marked[name] = italic(values[name]); });
+        result.subtext += '<p>' + t(key, marked) + '</p>';
     }
+    showNotice.call(this);
     result.is_note = true;
     if (this.widgetStore.copyMetarToClipboard) {
         this.$api.command.copy_text(metar_raw.metarString);
@@ -5680,6 +5710,8 @@ search(prefixes, (query, callback) => {
                     debug_on && console.log('No airport found for ICAO code ' + icao);
                     xmetar_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
                     xmetar_result.is_note = true;
+                    this.notice = ['status.noAirport', { ident: icao }]; // the widget keeps showing the last report
+                    showNotice.call(this);
                     callback([xmetar_result]);
                     return;
                 }
