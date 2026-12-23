@@ -69,6 +69,6 @@ GOOD TO KNOW
 SOURCE CODE AND FEEDBACK
 
 Metar2 is free and open source (MIT license):
-https://github.com/a-peter/xMetar
+https://github.com/a-peter/Metar2
 
 METAR parsing is adapted from metar-parser by Frank Boës (MIT license).
