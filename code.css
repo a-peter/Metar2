@@ -10,6 +10,11 @@
     text-align: left;
 }
 
+/* The Japanese font has only some of the Chinese characters: use the Chinese font first, or bold and regular ones mix. */
+[lang="zh-CN"] #Ape42_xmetar {
+    font-family: Roboto-Regular, NotoSansSC, Meiryobui, Malgun, Arial, sans-serif;
+}
+
 /* No fixed height: the widget grows and shrinks with its sections. */
 #Ape42_xmetar.visible {
     display: flex;
