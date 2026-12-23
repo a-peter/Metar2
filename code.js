@@ -954,170 +954,265 @@ function degToRad(deg) {
     return (deg - 90) * (Math.PI / 180);
 }
 
-function degToCanvasRad(deg) {
-    return deg * (Math.PI / 180);
+// Map of the runways, taken over from the EFB app xMetarEFB: true positions, directions and lengths,
+// scaled to fit into a square with north up.
+const mapSize = 240; // edge length of the square
+const fontFamily = 'Roboto-Bold, Meiryobui, NotoSansSC, Malgun, Arial';
+
+const RUNWAY_LABEL_SIZE = 13;
+const METERS_PER_DEGREE = 111195;
+/** Space around the runways for the labels beyond their ends. */
+const MARGIN = 30;
+/** True widths would hardly be visible at large airports. */
+const MIN_WIDTH = 6;
+const MAX_WIDTH = 12;
+/** Close parallel runways are drawn narrower, so that a gap remains between them. */
+const MIN_PARALLEL_WIDTH = 3;
+const MAX_SHARE_OF_SPACING = 0.6;
+/** Worse than some overlap. */
+const MISLEADING_COST = 150;
+const DESIGNATORS = ['', 'L', 'R', 'C', 'W', 'A', 'B'];
+
+/** Designations of both ends, e.g. '06L' and '24R'. */
+function designations(runway) {
+    const [first = '', second = ''] = runway.designation
+        .split('-')
+        .map((n) => n.replace(/[LRCWAB]$/, '').replace(/^\d$/, '0$&'));
+    return [
+        first + (DESIGNATORS[runway.designatorCharPrimary] || ''),
+        second + (DESIGNATORS[runway.designatorCharSecondary] || ''),
+    ];
 }
 
-function drawCircle(x, y, radius, color) {
-    this.ctx.beginPath();
-    this.ctx.arc(x, y, radius, 0, 2 * Math.PI, false);
-    lineWidth = 2;
-    // this.ctx.strokeStyle = color;
-    this.ctx.fillStyle = color;
-    this.ctx.fill();
+/** Half the size of a label's box, with a small gap around the text. */
+const halfWidth = (label) => label.length * RUNWAY_LABEL_SIZE * 0.31 + 1;
+
+const HALF_HEIGHT = RUNWAY_LABEL_SIZE / 2;
+
+const labelBox = ({ text, x, y }) => ({ x, y, w: halfWidth(text), h: HALF_HEIGHT });
+
+function boxOverlap(a, b) {
+    const x = a.w + b.w - Math.abs(a.x - b.x);
+    const y = a.h + b.h - Math.abs(a.y - b.y);
+    return x > 0 && y > 0 ? x * y : 0;
 }
 
-function drawCompassLabel(cx, cy, r, deg) {
-    const labels = {270: "N", 0: "E", 90: "S", 180: "W" };
-
-    const a = degToCanvasRad(deg);
-    const inset = 18;
-
-    this.ctx.save();
-    this.ctx.font = "bold 12px sans-serif";
-    this.ctx.fillStyle = "#FFF";
-    this.ctx.textAlign = "center";
-    this.ctx.textBaseline = "middle";
-
-    this.ctx.fillText(
-        labels[deg],
-        cx + Math.cos(a) * (r - inset),
-        cy + Math.sin(a) * (r - inset)
-    );
-
-    this.ctx.restore();
-}
-
-function drawCompassRose(cx, cy, r) {
-  this.ctx.save();
-
-  for (let deg = 0; deg < 360; deg += 10) {
-    const a = degToCanvasRad(deg);
-
-    const isMajor = deg % 30 === 0;
-    const tickLen = isMajor ? 10 : 5;
-
-    const x1 = cx + Math.cos(a) * r;
-    const y1 = cy + Math.sin(a) * r;
-    const x2 = cx + Math.cos(a) * (r - tickLen);
-    const y2 = cy + Math.sin(a) * (r - tickLen);
-
-    this.ctx.beginPath();
-    this.ctx.moveTo(x1, y1);
-    this.ctx.lineTo(x2, y2);
-    this.ctx.lineWidth = isMajor ? 2 : 1;
-    this.ctx.strokeStyle = "#FFF";
-    this.ctx.stroke();
-
-    // Cardinal labels
-    if (deg % 90 === 0) {
-      drawCompassLabel.call(this, cx, cy, r, deg);
-    }
-  }
-
-  this.ctx.restore();
-}
-
-function drawRunwayText(x, y, text) {
-  this.ctx.save();
-  this.ctx.font = "bold 14px sans-serif";
-  this.ctx.fillStyle = "#FFF";
-  this.ctx.textAlign = "center";
-  this.ctx.textBaseline = "middle";
-  this.ctx.fillText(text, x, y);
-  this.ctx.restore();
-}
-
-function runwayLabelPositions(cx, cy, r, angleDeg) {
-  const d = r * 0.83;
-  const angleRad = degToRad(angleDeg);
-  return [
-    {
-      x: cx + Math.cos(angleRad) * d,
-      y: cy + Math.sin(angleRad) * d,
-    },
-    {
-      x: cx - Math.cos(angleRad) * d,
-      y: cy - Math.sin(angleRad) * d,
-    }
-  ];
-}
-
-const runwayColors = {
-    0: { "name": "concrete", "color": "#9e9e9e"},
-    1: { "name": "grass", "color": "#4f7f4f"},
-    4: { "name": "asphalt", "color": "#4a4a4a"},
-    5: { "name": "grass", "color": "#4f7f4f"},
-    12: { "name": "dirt", "color": "#8b6b4f"},
-    14: { "name": "gravel", "color": "#b5a27a"},
-    17: { "name": "bituminous", "color": "#5f6f7f"},
-    34: { "name": "unknown", "color": "#777777"},
-    255: { "name": "unknown", "color": "#777777"},
-}
-
-function mapSurfaceToColor(surface, icao) {
-    if (!surface || !runwayColors[surface]) {
-        if (!runwayColors[surface]) {
-            console.warn(`xMETAR: Unknown surface at ${icao}: ${surface}`);
+/** Approximate area of a runway inside a box: its center line is cut off at the edges of the box. */
+function stripOverlap(box, { start, end, width }) {
+    let from = 0;
+    let to = 1;
+    for (const [position, delta, half] of [
+        [start.x - box.x, end.x - start.x, box.w + width / 2],
+        [start.y - box.y, end.y - start.y, box.h + width / 2],
+    ]) {
+        if (Math.abs(delta) < 1e-9) {
+            if (Math.abs(position) > half)
+                return 0;
+            continue;
         }
-        return runwayColors[34].color;
-    } else {
-        return runwayColors[surface].color;
+        const a = (-half - position) / delta;
+        const b = (half - position) / delta;
+        from = Math.max(from, Math.min(a, b));
+        to = Math.min(to, Math.max(a, b));
+    }
+    return to > from ? (to - from) * Math.hypot(end.x - start.x, end.y - start.y) * width : 0;
+}
+
+/** Moves each label to the best place near its end of the runway: straight beyond it if possible, else beside it. */
+function placeLabels(strips, size) {
+    const all = strips.reduce((list, s) => list.concat(s.labels), []);
+    const ends = strips.reduce((list, s) => list.concat(s.start, s.end), []);
+    // A label closer to the end of another runway would be mistaken for that one's, e.g. 28L and 28R.
+    const isMisleading = (label, own) => {
+        const distance = Math.hypot(label.x - own.x, label.y - own.y);
+        return ends.some((end) => end !== own && Math.hypot(label.x - end.x, label.y - end.y) < distance + 1);
+    };
+    const place = (label, from, to, overlapCost) => {
+        const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+        const dx = (to.x - from.x) / length;
+        const dy = (to.y - from.y) / length;
+        // Distance at which the box of the label just touches the end of the runway.
+        const reach = Math.min(halfWidth(label.text) / (Math.abs(dx) || 1e-6), HALF_HEIGHT / (Math.abs(dy) || 1e-6)) + 3;
+        let best = { x: label.x, y: label.y };
+        let bestCost = Infinity;
+        for (const along of [0, 4, 8, 12, -10, -20, -30]) {
+            for (const side of [0, 3.5, -3.5, 7, -7, 10.5, -10.5, 14, -14, 17.5, -17.5, 21, -21]) {
+                const x = to.x + dx * (reach + along) - dy * side;
+                const y = to.y + dy * (reach + along) + dx * side;
+                const candidate = labelBox({ text: label.text, x, y });
+                if (x < halfWidth(label.text) || x > size - halfWidth(label.text) || y < HALF_HEIGHT + 1 || y > size - HALF_HEIGHT - 1)
+                    continue;
+                const cost = (along * along + side * side) / 10 + // squared, so that two neighbours rather share a shift
+                    (isMisleading(candidate, to) ? MISLEADING_COST : 0) +
+                    all.reduce((sum, other) => sum + (other === label ? 0 : boxOverlap(candidate, labelBox(other)) * overlapCost), 0) +
+                    strips.reduce((sum, strip) => sum + stripOverlap(candidate, strip), 0);
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = { x, y };
+                }
+            }
+        }
+        label.x = best.x;
+        label.y = best.y;
+    };
+    // Overlaps are cheap at first and become expensive, so that crowded labels move apart step by step.
+    for (const overlapCost of [0, 0.05, 0.1, 0.2, 0.4, 1, 3, 3]) {
+        for (const { start, end, labels } of strips) {
+            place(labels[0], end, start, overlapCost);
+            place(labels[1], start, end, overlapCost);
+        }
     }
 }
 
-function runwayLateralOffset(letter, spacing, icao) {
-  switch (letter) {
-    case "L": return  spacing;
-    case "R": return -spacing;
-    case "C": return  0;
-    case "":  return  0;
-    default:  
-        console.warn(`xMETAR: Unknown runway designator at ${icao}: '${letter}'`);
-        return  0;
-  }
+/** Distance to the closest parallel runway beside this one, or Infinity. */
+function parallelSpacing(strip, strips) {
+    const length = Math.hypot(strip.end.x - strip.start.x, strip.end.y - strip.start.y) || 1;
+    const dx = (strip.end.x - strip.start.x) / length;
+    const dy = (strip.end.y - strip.start.y) / length;
+    return strips.reduce((min, other) => {
+        if (other === strip)
+            return min;
+        // Both ends of the other runway, along and across this one.
+        const [a, b] = [other.start, other.end].map((p) => ({
+            along: (p.x - strip.start.x) * dx + (p.y - strip.start.y) * dy,
+            across: (p.y - strip.start.y) * dx - (p.x - strip.start.x) * dy,
+        }));
+        const isParallel = Math.abs(a.across - b.across) < 0.1 * Math.abs(a.along - b.along);
+        const isBeside = Math.max(a.along, b.along) > 0 && Math.min(a.along, b.along) < length;
+        return isParallel && isBeside ? Math.min(min, Math.abs(a.across + b.across) / 2) : min;
+    }, Infinity);
 }
 
-function drawRunway(cx, cy, r, runway, icao) {
-    const angleDeg = runway.direction;
-    const a = degToRad(runway.direction);
-    const suffix1 = runway.primaryName.replace(/[0-9]/g, '');
-    const suffix2 = runway.secondaryName.replace(/[0-9]/g, '');
+/** Center of the emptiest place for a box along the edge of the square, if possible in the upper right corner. */
+function findFreePlace(strips, size, width, height) {
+    const w = width / 2;
+    const h = height / 2;
+    const right = size - w;
+    const bottom = size - h;
+    const middle = size / 2;
+    let best = { x: right, y: h };
+    let bestCost = Infinity;
+    for (const [x, y] of [[right, h], [w, h], [right, bottom], [w, bottom], [right, middle], [w, middle], [middle, h], [middle, bottom]]) {
+        const box = { x, y, w, h };
+        const cost = strips.reduce((sum, strip) => sum + stripOverlap(box, strip) + strip.labels.reduce((s, label) => s + boxOverlap(box, labelBox(label)) * 2, 0), 0);
+        if (cost < bestCost) {
+            bestCost = cost;
+            best = { x, y };
+        }
+    }
+    return best;
+}
 
-    // Direction vector
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
+/** Coordinates are 0 to `size`, from the upper left corner of the square. */
+function layoutRunways(runways, size) {
+    if (!runways.length)
+        return [];
+    // Metres east and south of the first runway; an airport is small enough to ignore the curvature of the earth.
+    const origin = runways[0];
+    const perLongitude = METERS_PER_DEGREE * Math.cos((origin.latitude * Math.PI) / 180);
+    const ends = runways.map((runway) => {
+        const x = (((runway.longitude - origin.longitude + 540) % 360) - 180) * perLongitude;
+        const y = (origin.latitude - runway.latitude) * METERS_PER_DEGREE;
+        const direction = (runway.direction * Math.PI) / 180;
+        const dx = (Math.sin(direction) * runway.length) / 2;
+        const dy = (-Math.cos(direction) * runway.length) / 2;
+        return { start: { x: x - dx, y: y - dy }, end: { x: x + dx, y: y + dy } };
+    });
+    const points = ends.reduce((list, e) => list.concat(e.start, e.end), []);
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const left = Math.min(...xs);
+    const right = Math.max(...xs);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    const scale = (size - 2 * MARGIN) / Math.max(right - left, bottom - top, 1);
+    const toSquare = (p) => ({
+        x: size / 2 + (p.x - (left + right) / 2) * scale,
+        y: size / 2 + (p.y - (top + bottom) / 2) * scale,
+    });
+    const strips = runways.map((runway, i) => {
+        const start = toSquare(ends[i].start);
+        const end = toSquare(ends[i].end);
+        const [first, second] = designations(runway);
+        return {
+            start,
+            end,
+            width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, runway.width * scale)),
+            surface: runway.surface,
+            labels: [
+                Object.assign({ text: first }, start),
+                Object.assign({ text: second }, end),
+            ],
+        };
+    });
+    for (const strip of strips) {
+        const limit = Math.max(MIN_PARALLEL_WIDTH, parallelSpacing(strip, strips) * MAX_SHARE_OF_SPACING);
+        strip.width = Math.min(strip.width, limit);
+    }
+    placeLabels(strips, size);
+    return strips;
+}
 
-    // Lateral normal (perpendicular)
-    const nx = -dy;
-    const ny = dx;
+function drawText(ctx, value, x, y, size, color = '#fff', align = 'center') {
+    ctx.font = `${size}px ${fontFamily}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(value, x, y);
+}
 
-    // Offset magnitude
-    const lateralOffset = runwayLateralOffset(suffix1, 25, icao);
+function drawLine(ctx, x1, y1, x2, y2, color, width) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+}
 
-    // Offset centerline
-    const ox = cx + nx * lateralOffset;
-    const oy = cy + ny * lateralOffset;
+const SURFACE_COLORS = {
+    0: '#9e9e9e', // concrete
+    1: '#4f7f4f', // grass
+    3: '#4f7f4f',
+    4: '#4a4a4a', // asphalt
+    5: '#4f7f4f',
+    6: '#4f7f4f',
+    7: '#4f7f4f',
+    12: '#8b6b4f', // dirt
+    14: '#b5a27a', // gravel
+    17: '#5f6f7f', // bituminous
+    23: '#4a4a4a', // tarmac
+    26: '#2f6f9f', // water
+    27: '#2f6f9f',
+    28: '#2f6f9f',
+    29: '#2f6f9f',
+    30: '#2f6f9f',
+};
 
-    // Runway endpoints
-    const x1 = ox + dx * r;
-    const y1 = oy + dy * r;
-    const x2 = ox - dx * r;
-    const y2 = oy - dy * r;
+/** `x` and `y` are the upper left corner of the square. */
+function drawRunways(ctx, x, y, strips) {
+    ctx.save();
+    ctx.translate(x, y);
+    // A thin edge sets the dark surfaces off from the background.
+    for (const { start, end, width } of strips)
+        drawLine(ctx, start.x, start.y, end.x, end.y, '#a5b5a5', width + 1.5);
+    for (const { start, end, width, surface } of strips) {
+        drawLine(ctx, start.x, start.y, end.x, end.y, SURFACE_COLORS[surface] || '#777', width);
+    }
+    for (const { labels } of strips) {
+        for (const label of labels)
+            drawText(ctx, label.text, label.x, label.y, RUNWAY_LABEL_SIZE);
+    }
+    ctx.restore();
+}
 
-    // Draw runway
-    this.ctx.beginPath();
-    this.ctx.moveTo(x1, y1);
-    this.ctx.lineTo(x2, y2);
-    this.ctx.strokeStyle = mapSurfaceToColor(runway.surface, icao);
-    this.ctx.lineWidth = 10;
-    this.ctx.stroke();
-
-    // Draw runway designators without letters.
-    const [p1, p2] = runwayLabelPositions(ox, oy, r, angleDeg);
-    const designators = runway.designation.split('-');
-    drawRunwayText.call(this, p1.x, p1.y, pad2(designators[1]) + suffix1);
-    drawRunwayText.call(this, p2.x, p2.y, pad2(designators[0]) + suffix2);
+function drawHelipad(ctx, x, y) {
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawText(ctx, 'H', x, y, 22);
 }
 
 function drawArrow(x, y, angle, length, color = "red") {
@@ -1156,26 +1251,6 @@ function drawWindSpeed(cx, cy, angleRad, arrowLength, speed, color = "red") {
     this.ctx.textBaseline = "middle";
 
     this.ctx.fillText(`${speed}`, tx, ty);
-    this.ctx.restore();
-}
-
-function drawHelipad(cx, cy, r) {
-    const hx = cx;
-    const hy = cy + r * 0.6 - 10;
-    const hr = 18;
-
-    this.ctx.save();
-    this.ctx.beginPath();
-    this.ctx.arc(hx, hy, hr, 0, 2 * Math.PI);
-    this.ctx.strokeStyle = "#FFF";
-    this.ctx.lineWidth = 2;
-    this.ctx.stroke();
-
-    this.ctx.font = "bold 22px sans-serif";
-    this.ctx.fillStyle = "#FFF";
-    this.ctx.textAlign = "center";
-    this.ctx.textBaseline = "middle";
-    this.ctx.fillText("H", hx, hy);
     this.ctx.restore();
 }
 
@@ -1562,24 +1637,23 @@ function doRender() {
 
     if (this.metar) renderHtml.call(this);
 
-    const radius = 120;
-    const cx = radius + 10;
-    const cy = radius + 10;
-    
-    drawCircle.call(this, cx, cy, radius, '#004000'); // ok
+    const left = 5;
+    const top = (canvasHeight - mapSize) / 2;
+    this.ctx.fillStyle = '#004000';
+    this.ctx.fillRect(left, top, mapSize, mapSize);
+
     if (this.metar) {
-        if (this.airport) {
-            for (const runway of this.airport.runways) {
-                drawRunway.call(this, cx, cy, radius - 30, runway, this.airport.icao); // ok
-            }
-            if (this.airport.airportClass === 4) {
-                drawHelipad.call(this, cx, cy, radius);
-            }
+        const strips = this.airport ? layoutRunways(this.airport.runways, mapSize) : [];
+        drawRunways(this.ctx, left, top, strips);
+        if (this.airport && this.airport.airportClass === 4) { // heliport only
+            drawHelipad(this.ctx, left + mapSize / 2, top + mapSize / 2);
         }
-        if (this.metar.wind) drawWind.call(this, cx, cy, radius, this.metar.wind, 50);
+        if (this.metar.wind) {
+            const place = findFreePlace(strips, mapSize, 110, 100);
+            drawWind.call(this, left + place.x, top + place.y, 0, this.metar.wind, 50);
+        }
         drawCloudDiagram.call(this, 290, 240, 170, 210, this.metar.clouds);
     }
-    drawCompassRose.call(this, cx, cy, radius);
 }
 
 // Shows or hides a section when its header is clicked
