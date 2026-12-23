@@ -49,6 +49,7 @@ this.widgetStore = {
     metarOpen: false,
     detailsOpen: true,
     frequenciesOpen: false,
+    hud: false,
 };
 this.$api.datastore.import(this.widgetStore);
 this.widgetStore.active = false; // Always start hidden — METAR data is not persisted between sessions
@@ -1000,17 +1001,27 @@ function drawTowers(ctx, x, base, width, layer, ground, lightning) {
     }
 }
 
-function drawClouds(ctx, x, bottom, width, height, metar) {
+/** With `outlined`, black edges keep scale and labels readable without a background. */
+function drawClouds(ctx, x, bottom, width, height, metar, outlined) {
+    const drawLabel = (value, labelX, y, size, color, align = 'center') => {
+        if (outlined) {
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+                drawText(ctx, value, labelX + dx, y + dy, size, '#000', align);
+            }
+        }
+        drawText(ctx, value, labelX, y, size, color, align);
+    };
     for (let ft = 0; ft <= MAX_CLOUD_FT; ft += 1000) {
         const y = bottom - (ft / MAX_CLOUD_FT) * height;
-        drawLine(ctx, x, y, x + width, y, '#aaa', 1);
-        drawText(ctx, String(ft), x - 6, y, 11, '#ddd', 'right');
+        if (outlined) drawLine(ctx, x - 1, y, x + width + 1, y, '#000', 3);
+        drawLine(ctx, x, y, x + width, y, outlined ? '#fff' : '#aaa', 1);
+        drawLabel(String(ft), x - 6, y, 11, outlined ? '#fff' : '#ddd', 'right');
     }
     const visible = metar.clouds.filter((c) => c.height === null || c.height <= MAX_CLOUD_FT);
     const baseOf = (layer) => bottom - ((layer.height === null ? UNKNOWN_BASE_FT : layer.height) / MAX_CLOUD_FT) * height;
     if (visible.length === 0) {
         const label = metar.clouds.length === 0 ? 'CAVOK / NSC' : `Clouds above ${MAX_CLOUD_FT} ft`;
-        drawText(ctx, label, x + width / 2, bottom - height / 2, 14);
+        drawLabel(label, x + width / 2, bottom - height / 2, 14);
         return;
     }
     // Towers first, so that they do not hide the other layers.
@@ -1024,7 +1035,7 @@ function drawClouds(ctx, x, bottom, width, height, metar) {
         const base = baseOf(layer);
         if (layer.type) {
             const label = [layer.code === '///' ? '' : layer.code, layer.type, layer.height === null ? '?' : ''];
-            drawText(ctx, label.filter(Boolean).join(' '), x + width + 6, base - 9, 12, TYPE_COLORS[layer.type], 'left');
+            drawLabel(label.filter(Boolean).join(' '), x + width + 6, base - 9, 12, TYPE_COLORS[layer.type], 'left');
             continue;
         }
         if (layer.code === 'VV') {
@@ -1037,7 +1048,7 @@ function drawClouds(ctx, x, bottom, width, height, metar) {
         if (style) {
             style.clouds.forEach(([start, w, h]) => drawCloud(ctx, x + start * width, base, w * width, h, style));
         }
-        drawText(ctx, layer.code, x + width + 6, base - (layer.code === 'VV' ? 0 : 9), 12, '#fff', 'left');
+        drawLabel(layer.code, x + width + 6, base - (layer.code === 'VV' ? 0 : 9), 12, '#fff', 'left');
     }
 }
 
@@ -1672,6 +1683,17 @@ function fillMetarSection(section, metarString) {
     appendGroup('Supplementary information', supplementary);
 }
 
+// HUD mode: the content of the sections has no background, so that the widget hides less of the view
+function setHud(hud) {
+    this.widgetStore.hud = hud;
+    if (hud) {
+        this.host_el.classList.add('hud');
+    } else {
+        this.host_el.classList.remove('hud');
+    }
+    if (this.ctx) doRender.call(this); // the diagram has outlines in HUD mode
+}
+
 function setSectionOpen(section, open) {
     if (open) {
         section.classList.add('open');
@@ -1727,12 +1749,12 @@ function doRender() {
             const place = findFreePlace(strips, mapSize, WIND_WIDTH, WIND_HEIGHT);
             drawWind(this.ctx, left + place.x, top + place.y, this.metar.wind);
         }
-        drawClouds(this.ctx, 288, 240, 150, 215, this.metar);
+        drawClouds(this.ctx, 288, 240, 150, 215, this.metar, this.widgetStore.hud);
     }
 }
 
-// Shows or hides a section when its header is clicked
-function initSectionToggles() {
+// Handles clicks on the buttons and on the headers, which show or hide their section
+function initClicks() {
     // Remember where the mouse went down, so moving the widget isn't taken as a click
     const dragPx = 4;
     let downX = 0;
@@ -1743,25 +1765,32 @@ function initSectionToggles() {
     }, true);
 
     // Clicks arrive with the widget itself as target (Flow's drag handling),
-    // so find the header by coordinates instead of relying on e.target
-    const isOnHeader = (e, section) => {
-        const r = section.querySelector('.xmetar-header').getBoundingClientRect();
+    // so find the element by coordinates instead of relying on e.target
+    const isOn = (e, element) => {
+        const r = element.getBoundingClientRect();
         return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     };
 
     const toggleIfClicked = (e, section, setting) => {
-        if (!isOnHeader(e, section)) return false;
+        if (!isOn(e, section.querySelector('.xmetar-header'))) return false;
         this.widgetStore[setting] = !this.widgetStore[setting];
         setSectionOpen(section, this.widgetStore[setting]);
-        this.$api.datastore.export(this.widgetStore);
         return true;
     };
 
     this.host_el.addEventListener('click', (e) => {
         if (Math.abs(e.clientX - downX) > dragPx || Math.abs(e.clientY - downY) > dragPx) return;
-        toggleIfClicked(e, this.metar_el, 'metarOpen')
-            || toggleIfClicked(e, this.details_el, 'detailsOpen')
-            || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen');
+        // The buttons are inside the header of the METAR section, so they come first
+        if (isOn(e, this.host_el.querySelector('#Ape42_xmetar_close'))) {
+            setActive.call(this, false);
+        } else if (isOn(e, this.host_el.querySelector('#Ape42_xmetar_hud'))) {
+            setHud.call(this, !this.widgetStore.hud);
+        } else {
+            toggleIfClicked(e, this.metar_el, 'metarOpen')
+                || toggleIfClicked(e, this.details_el, 'detailsOpen')
+                || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen');
+        }
+        this.$api.datastore.export(this.widgetStore);
     });
 }
 
@@ -1778,7 +1807,8 @@ html_created(el => {
     setSectionOpen(this.details_el, this.widgetStore.detailsOpen);
     setSectionOpen(this.frequencies_el, this.widgetStore.frequenciesOpen);
     this.frequencies_el.style.display = 'none'; // until an airport with frequencies is loaded
-    initSectionToggles.call(this);
+    setHud.call(this, this.widgetStore.hud);
+    initClicks.call(this);
 
     if (!this.canvas) {
         console.error('xMETAR: Canvas not found');

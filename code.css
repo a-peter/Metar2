@@ -40,6 +40,54 @@
     background-color: rgba(192, 0, 0, 0.5);
 }
 
+#Ape42_xmetar .xmetar-button {
+    flex: 0 0 auto;
+    min-width: 12px;
+    height: 20px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    line-height: 20px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#Ape42_xmetar_close {
+    font-size: 18px;
+    line-height: 17px;
+}
+
+/* HUD mode: only the headers and the runway map keep a background */
+#Ape42_xmetar.hud {
+    background-color: transparent;
+}
+
+#Ape42_xmetar.hud #Ape42_xmetar_hud {
+    background-color: white;
+    color: black;
+}
+
+/* Same look as the normal header, which lies on the background of the widget */
+#Ape42_xmetar.hud .xmetar-header {
+    background-color: rgba(64, 64, 64, 0.75);
+}
+
+#Ape42_xmetar.hud .xmetar-header.no_live_weather {
+    background-color: rgba(149, 21, 21, 0.75);
+}
+
+/* A black outline keeps the white text readable in front of a bright view */
+#Ape42_xmetar.hud .xmetar-content {
+    font-weight: bold;
+    text-shadow: 1px 0 0 black, -1px 0 0 black, 0 1px 0 black, 0 -1px 0 black,
+        1px 1px 0 black, -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black;
+}
+
+#Ape42_xmetar.hud .xmetar-label {
+    color: white;
+}
+
 /* The text says the same as the red header, which alone would be missed by colour-blind users */
 #Ape42_xmetar .xmetar-preset-warning {
     display: none;
