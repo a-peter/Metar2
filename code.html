@@ -1,15 +1,14 @@
 <div 
 	id="Ape42_xmetar" 
 	data-dragtarget="xmetar_widget" 
-	data-dragarea="xmetar_widget" 
 	style="position:absolute; width: 500px; pointer-events: all;">
 	<div id="Ape42_xmetar_metar" class="xmetar-section">
 		<div class="xmetar-header">
-			<div class="xmetar-report">
+			<div class="xmetar-report" data-dragarea="xmetar_widget">
 				<div id="Ape42_xmetar_container">No METAR loaded</div>
 				<div class="xmetar-preset-warning">Weather preset is active, the METAR shows real weather.</div>
 			</div>
-			<div class="xmetar-arrow"></div>
+			<div id="Ape42_xmetar_metar_toggle" class="xmetar-button"><div class="xmetar-arrow"></div></div>
 			<div id="Ape42_xmetar_hud" class="xmetar-button">HUD</div>
 			<div id="Ape42_xmetar_close" class="xmetar-button">&times;</div>
 		</div>

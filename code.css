@@ -53,6 +53,16 @@
     text-align: center;
 }
 
+#Ape42_xmetar_metar_toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#Ape42_xmetar_metar_toggle .xmetar-arrow {
+    margin: 0;
+}
+
 #Ape42_xmetar_close {
     font-size: 18px;
     line-height: 17px;
@@ -99,8 +109,20 @@
     display: block;
 }
 
+/* The widget is moved with this area, so it fills the header up to the buttons */
 #Ape42_xmetar .xmetar-report {
+    display: flex;
     flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    align-self: stretch;
+    margin: -5px 0 -5px -5px;
+    padding: 5px;
+}
+
+/* Flow only moves the widget if the mouse hits the drag area itself, not an element inside it */
+#Ape42_xmetar .xmetar-report > div {
+    pointer-events: none;
 }
 
 #Ape42_xmetar_container {

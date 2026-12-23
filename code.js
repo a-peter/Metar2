@@ -1766,53 +1766,44 @@ function doRender() {
     }
 }
 
-// Handles clicks on the buttons and on the headers, which show or hide their section
+// Handles clicks on the buttons and on the headers, which show or hide their section.
+// The widget is moved with the METAR text only (data-dragarea), so a click here can't move it by accident.
 function initClicks() {
-    // Remember where the mouse went down, so moving the widget isn't taken as a click
-    const dragPx = 4;
-    let downX = 0;
-    let downY = 0;
-    this.host_el.addEventListener('mousedown', (e) => {
-        downX = e.clientX;
-        downY = e.clientY;
-    }, true);
-
-    // Clicks arrive with the widget itself as target (Flow's drag handling),
-    // so find the element by coordinates instead of relying on e.target
-    const isOn = (e, element) => {
-        const r = element.getBoundingClientRect();
-        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    };
-
-    const toggleIfClicked = (e, section, setting) => {
-        if (!isOn(e, section.querySelector('.xmetar-header'))) return false;
+    const toggleSection = (section, setting) => {
         this.widgetStore[setting] = !this.widgetStore[setting];
         setSectionOpen(section, this.widgetStore[setting]);
-        return true;
     };
-
-    const switchIfClicked = (e, id, setting) => {
-        if (!isOn(e, this.host_el.querySelector(id))) return false;
+    const switchSetting = (setting) => {
         applySetting.call(this, setting, !this.widgetStore[setting]);
         defineSettings();
-        return true;
     };
 
+    const controls = [
+        ['#Ape42_xmetar_close', () => setActive.call(this, false)],
+        ['#Ape42_xmetar_hud', () => setHud.call(this, !this.widgetStore.hud)],
+        ['#Ape42_xmetar_temp_unit', () => switchSetting('tempInCelsius')],
+        ['#Ape42_xmetar_qnh_unit', () => switchSetting('qnhInHpa')],
+        ['#Ape42_xmetar_da', () => switchSetting('showDA')],
+        ['#Ape42_xmetar_metar_toggle', () => toggleSection(this.metar_el, 'metarOpen')],
+        ['#Ape42_xmetar_details .xmetar-header', () => toggleSection(this.details_el, 'detailsOpen')],
+        ['#Ape42_xmetar_frequencies .xmetar-header', () => toggleSection(this.frequencies_el, 'frequenciesOpen')],
+    ].map(([selector, action]) => ({ element: this.host_el.querySelector(selector), action }));
+
+    // Flow doesn't always deliver the clicked element as e.target, so find it by coordinates
+    const findControl = (e) => controls.find(({ element }) => {
+        const r = element.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+
+    // The mouse must go down and up on the same control, so moving the widget never triggers one
+    let pressed;
+    this.host_el.addEventListener('mousedown', (e) => {
+        pressed = findControl(e);
+    }, true);
+
     this.host_el.addEventListener('click', (e) => {
-        if (Math.abs(e.clientX - downX) > dragPx || Math.abs(e.clientY - downY) > dragPx) return;
-        // The buttons are inside the header of the METAR section, so they come first
-        if (isOn(e, this.host_el.querySelector('#Ape42_xmetar_close'))) {
-            setActive.call(this, false);
-        } else if (isOn(e, this.host_el.querySelector('#Ape42_xmetar_hud'))) {
-            setHud.call(this, !this.widgetStore.hud);
-        } else {
-            toggleIfClicked(e, this.metar_el, 'metarOpen')
-                || toggleIfClicked(e, this.details_el, 'detailsOpen')
-                || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen')
-                || switchIfClicked(e, '#Ape42_xmetar_temp_unit', 'tempInCelsius')
-                || switchIfClicked(e, '#Ape42_xmetar_qnh_unit', 'qnhInHpa')
-                || switchIfClicked(e, '#Ape42_xmetar_da', 'showDA');
-        }
+        if (!pressed || findControl(e) !== pressed) return;
+        pressed.action();
         this.$api.datastore.export(this.widgetStore);
     });
 }
