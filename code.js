@@ -181,170 +181,71 @@ function hpa2inhg(hpa) { return hpa * 0.02952998057228; }
 const knotsPerUnit = { KT: 1, MPS: 1.943844, KMH: 0.539957 };
 function toKnots(value, unit) { return Math.round(Number(value) * knotsPerUnit[unit]); }
 
-// METAR parsing function
+// METAR parsing function. Every group is recognised by its form, so missing groups don't matter.
+// See FAA-H-8083-28A, chapter 24.4, for the US format.
 function parse_metar(metar) {
     // Example METAR: KJFK 121651Z 18015G25KT 10SM FEW020 SCT250 30/22 A2992 RMK AO2 SLP134 T03000217
+    const metar_data = { clouds: [], conditions: [] };
+    const groups = metar.trim()
+        .replace(/^(METAR|SPECI)\s+/, '')
+        .replace(/^COR\s+/, '')
+        // "1 3/4SM" -> "7/4SM"
+        .replace(/(\s)(\d+)\s(\d)\/(\d+)SM/, (all, space, whole, num, den) => space + (Number(whole) * Number(den) + Number(num)) + '/' + den + 'SM')
+        .split(/\s+/);
+    metar_data.icao = groups.shift();
 
-    metar = metar.replace(/^METAR\S*?\s/, '').replace(/(\s)(\d)\s(\d)\/(\d)(SM)/, function (all, a, b, c, d, e) {
-      return a + (Number(b) * Number(d) + Number(c)) + '/' + d + e;});
+    for (const group of groups) {
+        // Everything after these is a trend forecast or a remark, not the observation
+        if (/^(TEMPO|BECMG|NOSIG|RMK)$/.test(group)) break;
 
-    let metar_parts = metar.split(' ');
-
-    let mode = 0, match;
-    let metar_data = {};
-    metar_data.clouds = [];
-    metar_data.conditions = [];
-    for (let i = 0; i < metar_parts.length; i++) {
-        // Preconditions for missing parts
-        if (mode < 3 && metar_parts[i].match(/^(\d+)(?:\/(\d+))?(SM)?$/)) { // /^[0-9]{2}\/[0-9]{2}$/
-            mode = 3; // no wind reported, skipping to visibility
-            // console.log('No wind reported');
-        }
-        if (mode < 5 && metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV|\/{3}(\d{3}|\/{3})(CB|TCU)$)/)) {
-            mode = 5; // no visibility or conditions reported, skipping to clouds
-            // console.log('No visibility reported');
-        }
-        if (mode < 6 && metar_parts[i].match(/(^(M?\d+)\/(M?\d+)$)|(^\/\/\/\/\/$)/)) {
-            mode = 6; // end of clouds, skipping to temperature
-            // console.log('End of cloud report');
-        }
-        // console.log(`metar_parts[${i}] = ${metar_parts[i]}, mode = ${mode}`);
-        switch (mode) {
-            case 0:
-                // ICAO code
-                metar_data.icao = metar_parts[i];
-                mode = 1;
-                break;
-            case 1:
-                // Day & Time
-                match = metar_parts[i].match(/^(\d\d)(\d\d)(\d\d)Z$/);
-                if (match) {
-                    let now = new Date();
-                    metar_data.time = new Date(Date.parse(`${now.getUTCFullYear()}-${pad2(now.getUTCMonth()+1)}-${match[1]}T${match[2]}:${match[3]}:00Z`));
-                    // console.log(`xMETAR: metar_data.time: ${metar_data.time.toUTCString()}`);
-                    mode = 2;
-                } else {
-                    // console.error(`xMETAR: Failed parsing date '${metar_parts[i]}'`);
-                }
-                break;
-            case 2:
-                // Wind, skipt AUTO if present
-                if (metar_parts[i] != 'AUTO') {
-                    match = metar_parts[i].match(/^(\d\d\d|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)/);
-                    if (match) {
-                        metar_data.wind = {};
-                        metar_data.wind.degrees = match[1] === "VRB" ? "VRB" : Number(match[1]);
-                        metar_data.wind.speed = toKnots(match[2], match[4]);
-                        metar_data.wind.gusts = match[3] ? toKnots(match[3], match[4]) : null;
-
-                        if (metar_parts[i+1] && metar_parts[i+1] !== "CAVOK" && metar_parts[i+1].indexOf("V", 0) >= 0) {
-                            const match2 = metar_parts[i+1].match(/^(\d\d\d)V(\d\d\d)/);
-                            if (match2) {
-                                metar_data.wind.from = Number(match2[1]);
-                                metar_data.wind.to = Number(match2[2]);
-                                i += 1;
-                            }
-                        }
-
-                        mode = 3;
-                    } else {
-                        debug_on && console.log(`xMETAR: No wind info found in '${metar_parts[i]}'`);
-                    }
-                }
-                break;
-            case 3:
-                // Visibility
-                match = metar_parts[i].match(/^(\d+)(?:\/(\d+))?(SM)?$/);
-                metar_data.visibility = {};
-                if (metar_parts[i] === "CAVOK" || metar_parts[i] === "CLR") {
-                    metar_data.visibility.source = "CAVOK";
-                    metar_data.visibility.m = 9999;
-                    metar_data.visibility.sm = 10;
-                    mode = 5; // no clouds & no conditions reported
-                } else if (match) {
-                    if (match[3]) { // unit is SM
-                        metar_data.visibility.source = "SM";
-                        if (match[2]) { // visibility contains a fraction
-                            metar_data.visibility.sm = Number(match[1])/Number(match[2]);
-                            metar_data.visibility.sm_original = match[0];
-                            // TODO: if you want to keep the string format
-                            var whole = Math.floor(match[1] / match[2]);
-                            var part = match[1] % match[2];
-                            metar_data.visibility.sm_original = "" + (whole == 0 ? "" : whole + " ") + part + "/" + match[2];
-                        } else { // visibility contains a whole number.
-                            metar_data.visibility.sm = Number(match[1]);
-                        }
-
-                        metar_data.visibility.m = Math.ceil(miles2meters(metar_data.visibility.sm));
-                    } else { // no unit -> meters
-                        metar_data.visibility.source = "m";
-                        metar_data.visibility.m = Number(match[1]);
-                        metar_data.visibility.sm = metar_data.visibility.m == 9999 ? 10 : meters2miles(metar_data.visibility.m);
-                    }
-                    mode = 4;
-                } else {
-                    debug_on && console.log("No vis match");
-                }
-                break;
-            case 4:
-                // Conditions
-                if (/^[+-]?TS/.test(metar_parts[i])) metar_data.thunderstorm = true;
-                match = metar_parts[i].match(/^(\+|-|VC|RE)?([A-Z][A-Z])([A-Z][A-Z])?([A-Z][A-Z])?$/);
-                if (match) {
-                    // console.log(`Condition match: ${match}`);
-                    match
-                        .filter((m, index) => {
-                            return index !== 0 && m;
-                        })
-                        .forEach((m) => {
-                            metar_data.conditions.push({ code: m });
-                        });
-                    // may occur multiple times
-                }
-                break;
-            case 5:
-                // Clouds
-                // Amount or height may be missing ("BKN///CB", "//////CB"), which only matters for these cloud types
-                match = metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/)
-                    || metar_parts[i].match(/^(FEW|SCT|BKN|OVC|\/{3})(\d{3}|\/{3})(CB|TCU)$/);
-                if (match) {
-                    debug_on && console.log(`xMETAR: Cloud match: ${match[1]} at ${match[2]}00 ft`);
-                    const layer = { code: match[1], height: match[2] === '///' ? null : Number(match[2]) * 100 };
-                    if (match[3]) layer.type = match[3];
-                    metar_data.clouds.push(layer);
-                    // may occur multiple times
-                }
-                break;
-            case 6:
-                // Temperature
-                match = metar_parts[i].match(/^(M?\d+)\/(M?\d+)$/);
-                if (match) {
-                    metar_data.temp = { temp: {}, dew: {} };
-                    // console.log(`xMETAR: Temperature match: ${match[1]} / ${match[2]}`);
-                    match[1] = Number(match[1].replace('M', '-'));
-                    match[2] = Number(match[2].replace('M', '-'));
-                    metar_data.temp.temp.c = match[1];
-                    metar_data.temp.dew.c = match[2];
-                    metar_data.temp.temp.f = celsius2fahrenheit(match[1]);
-                    metar_data.temp.dew.f = celsius2fahrenheit(match[2]);
-                    mode = 7;
-                }
-                break;
-            case 7:
-                // Pressure
-                match = metar_parts[i].match(/^(Q|A)(\d+)/);
-                if (match) {
-                    metar_data.press = {};
-                    if (match[1] === "Q") {
-                        metar_data.press.hpa = Number(match[2]);
-                        metar_data.press.inhg = Math.round(hpa2inhg(Number(match[2])) * 100) / 100;
-                    } else {
-                        metar_data.press.hpa = Math.round(inhg2hpa(Number(match[2]) / 100));
-                        metar_data.press.inhg = Number(match[2]) / 100;
-                    }
-                    mode = 8;
-                }
-                break;
+        let match;
+        if (!metar_data.time && (match = group.match(/^(\d\d)(\d\d)(\d\d)Z$/))) {
+            // The report has no month, it is the current one or, after its end, the one before
+            const now = new Date();
+            const inMonth = (month) => new Date(Date.UTC(now.getUTCFullYear(), month, Number(match[1]), Number(match[2]), Number(match[3])));
+            metar_data.time = inMonth(now.getUTCMonth());
+            if (metar_data.time - now > 24 * 3600 * 1000) metar_data.time = inMonth(now.getUTCMonth() - 1);
+        } else if (!metar_data.wind && (match = group.match(/^(\d{3}|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)$/))) {
+            metar_data.wind = {
+                degrees: match[1] === 'VRB' ? 'VRB' : Number(match[1]),
+                speed: toKnots(match[2], match[4]),
+                gusts: match[3] ? toKnots(match[3], match[4]) : null,
+            };
+        } else if (metar_data.wind && (match = group.match(/^(\d{3})V(\d{3})$/))) {
+            metar_data.wind.from = Number(match[1]);
+            metar_data.wind.to = Number(match[2]);
+        } else if (group === 'CAVOK') {
+            metar_data.visibility = { source: 'CAVOK', m: 9999, sm: 10 };
+        } else if (!metar_data.visibility && (match = group.match(/^([MP])?(\d+)(?:\/(\d+))?SM$/))) {
+            // "M1/4SM" is less than 1/4 SM, "P6SM" more than 6 SM
+            const num = Number(match[2]);
+            const den = Number(match[3] || 1);
+            const sm = num / den;
+            metar_data.visibility = { source: 'SM', m: Math.ceil(miles2meters(sm)), sm: sm, limit: match[1] || null };
+            if (num % den) metar_data.visibility.sm_original = (num > den ? Math.floor(sm) + ' ' : '') + (num % den) + '/' + den;
+        } else if (!metar_data.visibility && (match = group.match(/^(\d{4})(NDV)?$/))) {
+            const m = Number(match[1]);
+            metar_data.visibility = { source: 'm', m: m, sm: m === 9999 ? 10 : meters2miles(m) };
+        } else if ((match = group.match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/) || group.match(/^(FEW|SCT|BKN|OVC|\/{3})(\d{3}|\/{3})(CB|TCU)$/))) {
+            // Amount or height may be missing ("BKN///CB", "//////CB"), which only matters for these cloud types
+            const layer = { code: match[1], height: match[2] === '///' ? null : Number(match[2]) * 100 };
+            if (match[3]) layer.type = match[3];
+            metar_data.clouds.push(layer);
+        } else if (!metar_data.temp && (match = group.match(/^(M?\d+)\/(M?\d+)?$/))) {
+            // The dew point may be missing ("02/")
+            const degrees = (value) => {
+                const c = Number(value.replace('M', '-'));
+                return { c: c, f: celsius2fahrenheit(c) };
+            };
+            metar_data.temp = { temp: degrees(match[1]), dew: match[2] ? degrees(match[2]) : null };
+        } else if (!metar_data.press && (match = group.match(/^(Q|A)(\d{4})/))) {
+            const value = Number(match[2]);
+            metar_data.press = match[1] === 'Q'
+                ? { hpa: value, inhg: Math.round(hpa2inhg(value) * 100) / 100 }
+                : { hpa: Math.round(inhg2hpa(value / 100)), inhg: value / 100 };
+        } else if (group !== 'AUTO' && /^(\+|-|VC)?(?!RE)([A-Z]{2}){1,4}$/.test(group)) {
+            metar_data.conditions.push(group);
+            if (/^[+-]?TS/.test(group)) metar_data.thunderstorm = true;
         }
     }
 
@@ -499,7 +400,7 @@ function buildMetarSubtext(metar, airport, widgetStore) {
         } else {
             const mStr  = v.m === 9999 ? '9999m' : v.m + 'm';
             const smVal = v.sm_original ? v.sm_original : (Number.isInteger(v.sm) ? v.sm : v.sm.toFixed(1));
-            const smStr = v.m === 9999 ? '10+SM' : smVal + 'SM';
+            const smStr = v.m === 9999 ? '10+SM' : (v.limit === 'M' ? '&lt; ' : v.limit === 'P' ? '&gt;= ' : '') + smVal + 'SM';
             html += '<p>Visibility: ' + mStr + ' (' + smStr + ')</p>';
         }
     }
@@ -521,9 +422,12 @@ function buildMetarSubtext(metar, airport, widgetStore) {
         const useCelsius = widgetStore.tempInCelsius;
         const unit = useCelsius ? '°C' : '°F';
         const temp = useCelsius ? t.temp.c : Math.round(t.temp.f);
-        const dew  = useCelsius ? t.dew.c  : Math.round(t.dew.f);
-        const rh = calcRelativeHumidity(t.temp.c, t.dew.c);
-        html += '<p>Temp: ' + temp + unit + ' / Dew: ' + dew + unit + ' / RH: ' + rh + '%</p>';
+        html += '<p>Temp: ' + temp + unit;
+        if (t.dew) {
+            const dew = useCelsius ? t.dew.c : Math.round(t.dew.f);
+            html += ' / Dew: ' + dew + unit + ' / RH: ' + calcRelativeHumidity(t.temp.c, t.dew.c) + '%';
+        }
+        html += '</p>';
     }
 
     if (metar.press) {
@@ -1383,7 +1287,7 @@ function drawWind(ctx, cx, cy, wind) {
 }
 
 function formatVisibility(visibility) {
-    // visibility = {m: Number, sm: Number, source: String, sm_original: String};
+    // visibility = {m: Number, sm: Number, source: String, sm_original: String, limit: 'M' | 'P'};
 
     if (!visibility) return null;
 
@@ -1391,12 +1295,8 @@ function formatVisibility(visibility) {
         if (visibility.m >= 9999) return ">= 10 km";
         return `${visibility.m} m`;
     } else if (visibility.source == "SM") {
-        if (visibility.sm_original) {
-            return `${visibility.sm_original} SM`;
-        } else {
-            if (visibility.sm >= 10) return ">= 10 SM";
-            return `${visibility.sm} SM`;
-        }
+        const prefix = visibility.limit === "M" ? "< " : visibility.limit === "P" || visibility.sm >= 10 ? ">= " : "";
+        return `${prefix}${visibility.sm_original || visibility.sm} SM`;
     } else {
         return ">= 10 km";
     }
@@ -1429,15 +1329,16 @@ const flightCategoryColors = {
     LIFR: ["#aa00ff", "#FFFFFF"],
 };
 
+// Limits as in FAA-H-8083-28A, 3.4.2.14: exactly 3000 ft or 5 SM still are MVFR
 function getFlightCategory(metar) {
-    const allowedCloudCodes = ['BKN', 'OVC'];
+    const allowedCloudCodes = ['BKN', 'OVC', 'VV'];
     const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code) && cloud.height !== null) || null;
     const ceilingFt = first ? first.height : 99999;
     const visibilitySm = metar.visibility ? metar.visibility.sm : 10;
 
     if (ceilingFt < 500 || visibilitySm < 1) return ["LIFR", flightCategoryColors["LIFR"]];
     if (ceilingFt < 1000 || visibilitySm < 3) return ["IFR", flightCategoryColors["IFR"]];
-    if (ceilingFt < 3000 || visibilitySm < 5) return ["MVFR", flightCategoryColors["MVFR"]];
+    if (ceilingFt <= 3000 || visibilitySm <= 5) return ["MVFR", flightCategoryColors["MVFR"]];
     return ["VFR", flightCategoryColors["VFR"]];
 }
 
@@ -1453,7 +1354,7 @@ const colourStateColors = {
 
 // See https://en.wikipedia.org/wiki/Colour_state
 function getColourState(metar) {
-    const allowedCloudCodes = ['BKN', 'OVC'];
+    const allowedCloudCodes = ['BKN', 'OVC', 'VV'];
     const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code) && cloud.height !== null) || null;
     const ceilingFt = first ? first.height : 99999;
     const visibilityMeter = metar.visibility ? metar.visibility.m : 10000;
@@ -1490,7 +1391,7 @@ const cloudTexts = {
 const fixedTexts = {
     CAVOK: 'visibility 10 km or more, no significant clouds or weather',
     NSW: 'no significant weather', NSC: 'no significant clouds', NCD: 'no clouds detected',
-    SKC: 'sky clear', CLR: 'sky clear',
+    SKC: 'sky clear', CLR: 'no clouds detected by the automatic station (USA: up to 12000 ft)',
 };
 const trendTexts = {
     TEMPO: 'Forecast (next 2 h), temporarily: ',
@@ -1503,8 +1404,9 @@ function joinWords(words) {
     return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
 }
 
-// Weather group such as "-DZRA", or null if it contains an unknown code
-function describeCondition(group) {
+// Weather group such as "-DZRA", or null if it contains an unknown code.
+// Remarks have no intensity, so "RA" isn't "moderate rain" there.
+function describeCondition(group, showModerate = true) {
     const match = group.match(/^(\+|-|VC|RE)?((?:[A-Z]{2})+)$/);
     if (!match) return null;
     const prefix = match[1] || '';
@@ -1525,7 +1427,7 @@ function describeCondition(group) {
     }
     if (descriptor) return null;
 
-    const isModerate = !prefix && phenomena.some(code => moderateWeather.includes(code));
+    const isModerate = showModerate && !prefix && phenomena.some(code => moderateWeather.includes(code));
     const level = prefix === '-' ? 'light ' : prefix === '+' ? 'heavy ' : '';
     const names = phenomena.map(code => weatherTexts[code]);
     let text = '';
@@ -1553,9 +1455,23 @@ function describeClouds(group) {
     return cloudTexts[match[1]] + ' at ' + height + (match[3] ? ', ' + cloudTexts[match[3]] : '');
 }
 
-// Weather, clouds and fixed codes, or null for all other groups
+// Runway visual range such as "R17L/2600FT", "R01L/0600V1000FT" or "R25/M0300N", or null for all other groups
+function describeRunwayVisualRange(group) {
+    const match = group.match(/^R(\d\d[LCR]?)\/([MP]?)(\d{4})(?:V([MP]?)(\d{4}))?(FT)?(?:\/?([UDN]))?$/);
+    if (!match) return null;
+    const limit = (prefix, value) => (prefix === 'M' ? '< ' : prefix === 'P' ? '> ' : '') + Number(value);
+    const unit = match[6] ? ' ft' : ' m';
+    let text = 'runway visual range on runway ' + match[1] + ': ' + limit(match[2], match[3]);
+    text += match[5] ? ' to ' + limit(match[4], match[5]) + unit + ', varying' : unit;
+    return match[7] ? text + ', ' + { U: 'increasing', D: 'decreasing', N: 'no change' }[match[7]] : text;
+}
+
+// Weather, clouds, runway visual range and fixed codes, or null for all other groups
 function describeWeather(group) {
-    return fixedTexts[group] || describeClouds(group) || describeCondition(group);
+    // At mountain stations, "///" is a layer below the station
+    const noHeight = group.match(/^(FEW|SCT|BKN|OVC)\/\/\/$/);
+    if (noHeight) return cloudTexts[noHeight[1]] + ', height not reported or below the airfield';
+    return fixedTexts[group] || describeClouds(group) || describeRunwayVisualRange(group) || describeCondition(group);
 }
 
 // A group of a trend forecast; unknown ones are shown as they are
@@ -1578,7 +1494,7 @@ function describeTrendGroup(group) {
 }
 
 // Returns pairs of code and meaning. "observed" is the current weather in the order of the report,
-// "supplementary" are recent weather, trend forecast and remarks.
+// "supplementary" are recent weather and trend forecast. For the remarks see describeRemarks().
 function describeMetar(metarString) {
     const observed = [];
     const supplementary = [];
@@ -1588,7 +1504,7 @@ function describeMetar(metarString) {
         trend = null;
     };
 
-    const [report, ...remarks] = metarString.trim().split(/\s+RMK\s+/);
+    const [report] = metarString.trim().split(/\s+RMK(?:\s+|$)/);
     for (const group of report.replace(/^(METAR|SPECI)\s+/, '').replace(/^COR\s+/, '').split(/\s+/).slice(1)) {
         if (group === 'TEMPO' || group === 'BECMG') {
             endTrend();
@@ -1604,8 +1520,339 @@ function describeMetar(metarString) {
         }
     }
     endTrend();
-    if (remarks.length > 0) supplementary.push(['RMK', remarks.join(' ')]);
     return { observed, supplementary };
+}
+
+// Plain text for the remarks (everything after "RMK"), e.g. "PK WND 28045/15" -> "Peak wind 280° / 45 kt at 19:15Z",
+// taken over from the EFB app xMetarEFB. Source: FAA-H-8083-28A, Aviation Weather Handbook, 24.4.3.12 to 24.4.3.14.
+// The additive data, which the handbook only lists, follow the Federal Meteorological Handbook No. 1.
+const remarkTexts = {
+    weather: '{weather}: {details}',
+    began: 'began {time}',
+    ended: 'ended {time}',
+    timeUnknown: 'at unknown time',
+    to: 'to',
+    miles: '{miles} mi {direction}',
+    moving: 'moving {direction}',
+    movingLittle: 'hardly moving',
+    'direction.N': 'north',
+    'direction.NE': 'northeast',
+    'direction.E': 'east',
+    'direction.SE': 'southeast',
+    'direction.S': 'south',
+    'direction.SW': 'southwest',
+    'direction.W': 'west',
+    'direction.NW': 'northwest',
+    'place.OHD': 'overhead',
+    'place.VC': 'in the vicinity',
+    'place.DSNT': 'distant (more than 10 mi)',
+    'place.ALQDS': 'in all directions',
+    runway: 'runway {runway}',
+    TORNADO: 'tornado',
+    FUNNELCLOUD: 'funnel cloud',
+    WATERSPOUT: 'waterspout',
+    DUSTDEVIL: 'dust or sand whirl',
+    station1: 'automatic station, cannot tell rain from snow',
+    station2: 'automatic station, can tell rain from snow',
+    augmented: 'supplemented by an observer',
+    peakWind: 'peak wind {wind} at {time}',
+    windShift: 'wind shift at {time}',
+    windShiftFront: 'wind shift at {time}, front passage',
+    visibilityTWR: 'visibility from the tower {visibility}',
+    visibilitySFC: 'visibility at the surface {visibility}',
+    visibilityVariable: 'visibility varying between {from} and {to}',
+    visibilityAt: 'visibility {place}: {visibility}',
+    lightning: 'lightning',
+    'lightning.OCNL': 'occasional',
+    'lightning.FRQ': 'frequent',
+    'lightning.CONS': 'continuous',
+    'lightning.CG': 'cloud to ground',
+    'lightning.IC': 'in cloud',
+    'lightning.CC': 'cloud to cloud',
+    'lightning.CA': 'cloud to air',
+    'cloud.CB': 'cumulonimbus (thundercloud)',
+    'cloud.TCU': 'towering cumulus',
+    'cloud.CBMAM': 'cumulonimbus mammatus',
+    'cloud.ACSL': 'standing lenticular altocumulus (mountain waves)',
+    'cloud.SCSL': 'standing lenticular stratocumulus (mountain waves)',
+    'cloud.CCSL': 'standing lenticular cirrocumulus (mountain waves)',
+    'cloud.VIRGA': 'virga (precipitation not reaching the ground)',
+    hail: 'hailstones up to {size}',
+    hailSmaller: 'hailstones smaller than {size}',
+    ceilingVariable: 'ceiling varying between {from} and {to} ft above airfield',
+    ceilingAt: 'ceiling {place}: {height} ft above airfield',
+    obscuration: '{weather} at the surface, hides {eighths} of the sky',
+    obscurationAloft: '{weather} at {height} ft above airfield, hides {eighths} of the sky',
+    skyVariable: 'cloud cover varying: {from} to {to}',
+    skyVariableAt: 'cloud cover at {height} ft above airfield varying: {from} to {to}',
+    pressureRising: 'pressure rising rapidly',
+    pressureFalling: 'pressure falling rapidly',
+    seaLevelPressure: 'sea level pressure {pressure} hPa',
+    seaLevelPressureMissing: 'sea level pressure not available',
+    mishap: 'aircraft mishap',
+    noSpeci: 'no special reports between the regular ones',
+    snowIncreasing: 'snow increasing rapidly: {increase} in the last hour, {depth} on the ground',
+    temperature: 'temperature {temperature}, dew point missing',
+    temperatureDew: 'temperature {temperature}, dew point {dew}',
+    'sensor.RVRNO': 'runway visual range not available',
+    'sensor.PWINO': 'weather sensor not working',
+    'sensor.PNO': 'rain gauge not working',
+    'sensor.FZRANO': 'freezing rain sensor not working',
+    'sensor.TSNO': 'lightning detection not working',
+    'sensor.VISNO': 'second visibility sensor not working',
+    'sensor.CHINO': 'second ceiling sensor not working',
+    maintenance: 'station needs maintenance',
+    pressureChange: 'pressure change in the last 3 h: {change} hPa',
+    cloudTypes: 'cloud types (WMO codes): low {low}, middle {middle}, high {high}',
+    amountUnknown: 'amount unknown',
+    trace: 'trace, not measurable',
+    precipitationHour: 'precipitation in the last hour: {amount}',
+    precipitation: 'precipitation in the last {hours} h: {amount}',
+    ice: 'ice accretion in the last {hours} h: {amount}',
+    snowDepth: 'snow depth {depth}',
+    snowWater: 'water content of the snow on the ground: {amount}',
+    sunshine: 'sunshine: {minutes} min',
+    temperatureDay: 'last 24 h: highest {max}, lowest {min}',
+    temperatureMax: 'highest temperature in the last 6 h: {temperature}',
+    temperatureMin: 'lowest temperature in the last 6 h: {temperature}',
+};
+
+const DIRECTION = '(?:NE|NW|SE|SW|N|E|S|W)';
+const PLACE = `(?:OHD|VC|DSNT|ALQDS|(?:\\d+ )?${DIRECTION}(?:-${DIRECTION})*)(?![A-Z0-9])`;
+// One or more places, e.g. "DSNT NE AND S-W"
+const PLACES = `${PLACE}(?: (?:AND )?${PLACE})*`;
+const MOVEMENT = `(?: MOV (${DIRECTION}(?:-${DIRECTION})*|LTL))?`;
+const MILES = "M?(?:\\d+ \\d+/\\d+|\\d+/\\d+|\\d+)";
+const RUNWAY = "RWY ?\\d\\d[LCR]?";
+const COVER = 'FEW|SCT|BKN|OVC';
+const EIGHTHS = { FEW: '1-2/8', SCT: '3-4/8', BKN: '5-7/8', OVC: '8/8' };
+
+const remarkText = (key, values = {}) => remarkTexts[key].replace(/\{(\w+)\}/g, (all, name) => values[name]);
+
+// "NE-S" -> "northeast to south"
+const describeDirection = (code) => code.split('-').map((d) => remarkText(`direction.${d}`)).join(` ${remarkText('to')} `);
+
+function describePlaces(places) {
+    const parts = [];
+    let directions = [];
+    const endDirections = () => {
+        if (directions.length)
+            parts.push(joinWords(directions));
+        directions = [];
+    };
+    for (const place of places.match(new RegExp(PLACE, 'g')) || []) {
+        const [, miles, direction] = place.match(/^(?:(\d+) )?([NESW]+(?:-[NESW]+)*)$/) || [];
+        if (direction) {
+            directions.push(miles ? remarkText('miles', { miles, direction: describeDirection(direction) }) : describeDirection(direction));
+        }
+        else {
+            endDirections();
+            parts.push(remarkText(`place.${place}`));
+        }
+    }
+    endDirections();
+    return parts.join(', ');
+}
+
+const describeMovement = (direction) => direction === 'LTL' ? remarkText('movingLittle') : remarkText('moving', { direction: describeDirection(direction) });
+
+// Minutes past the hour of the observation, or hours and minutes
+function describeTime(time, { hour }) {
+    if (time === 'MM')
+        return remarkText('timeUnknown');
+    return time.length === 4 ? `${time.slice(0, 2)}:${time.slice(2)}Z` : `${hour}:${time}Z`;
+}
+
+// "B05E30" -> "began 19:05Z, ended 19:30Z". An event without a time has the one of the next event, here given as fallback
+const describeEvents = (events, station, fallback = 'MM') => (events.match(/[BE](?:\d{4}|\d\d|MM)?/g) || [])
+    .map((event) => remarkText(event.charAt(0) === 'B' ? 'began' : 'ended', { time: describeTime(event.slice(1) || fallback, station) }))
+    .join(', ');
+
+// "RAB05E30SNB20" -> one row each for rain and snow, or null if it is something else
+function describeBeginEnd(code, station) {
+    const rows = [];
+    let rest = code;
+    while (rest) {
+        const match = rest.match(/^((?:[A-Z]{2})+?)((?:[BE](?:\d{4}|\d\d|MM)?)+)/);
+        const weather = match && describeCondition(match[1], false);
+        if (!match || !weather)
+            return null;
+        rest = rest.slice(match[0].length);
+        const next = rest.match(/\d{4}|\d\d/);
+        rows.push([match[0], remarkText('weather', { weather, details: describeEvents(match[2], station, next ? next[0] : 'MM') })]);
+    }
+    return rows;
+}
+
+const tenths = (sign, digits) => ((sign === '1' ? -1 : 1) * Number(digits)) / 10;
+
+function describeTemperature(sign, digits) {
+    const celsius = tenths(sign, digits);
+    return `${celsius.toFixed(1)}°C (${Math.round(celsius * 1.8 + 32)}°F)`;
+}
+
+// Hundredths of an inch, as in "P0009"
+function describeAmount(digits) {
+    if (/\//.test(digits))
+        return remarkText('amountUnknown');
+    const inches = Number(digits) / 100;
+    return inches ? `${inches.toFixed(2)} in (${(inches * 25.4).toFixed(1)} mm)` : remarkText('trace');
+}
+
+const describeInches = (inches) => `${inches} in (${Math.round(inches * 2.54)} cm)`;
+
+// "1 3/4" -> 1.75
+const parseFraction = (value) => value.split(' ').reduce((sum, part) => sum + Number(part.split('/')[0]) / Number(part.split('/')[1] || 1), 0);
+
+const describeMiles = (miles) => `${miles.replace('M', '< ')} SM`;
+
+const describeSite = (site) => (/^RWY/.test(site) ? remarkText('runway', { runway: site.replace(/^RWY ?/, '') }) : describePlaces(site));
+
+const describeCover = (code) => cloudTexts[code];
+
+// The first digits are missing, so take the pressure that is nearer to the QNH
+function describeSeaLevelPressure(digits, { qnhHpa }) {
+    const low = 900 + Number(digits) / 10;
+    const isHigh = qnhHpa === null ? low < 950 : Math.abs(low + 100 - qnhHpa) < Math.abs(low - qnhHpa);
+    return remarkText('seaLevelPressure', { pressure: (isHigh ? low + 100 : low).toFixed(1) });
+}
+
+const simple = (key) => () => remarkText(key);
+
+// In the order of the handbook. Patterns must match whole groups from the start of the remaining remarks
+const RULES = [
+    [new RegExp(`^(TORNADO|FUNNEL CLOUD|WATERSPOUT|DUST DEVIL)(?: ((?:[BE](?:\\d{4}|\\d\\d))+))?(?: (${PLACES}))?${MOVEMENT}`), (m, station) => {
+            const details = [m[2] && describeEvents(m[2], station), m[3] && describePlaces(m[3]), m[4] && describeMovement(m[4])].filter(Boolean);
+            const weather = remarkText(m[1].replace(' ', ''));
+            return details.length ? remarkText('weather', { weather, details: details.join(', ') }) : weather;
+        }],
+    // Some stations write a zero instead of the letter O; "AO2A" is augmented by an observer.
+    [/^A[O0]([12])(A?)/, (m) => remarkText(`station${m[1]}`) + (m[2] ? `, ${remarkText('augmented')}` : '')],
+    [/^PK WND (\d{3})(\d{2,3})\/(\d{4}|\d\d)/, (m, station) => remarkText('peakWind', {
+            wind: formatWind({ degrees: Number(m[1]), speed: Number(m[2]), gusts: null, from: null, to: null }),
+            time: describeTime(m[3], station),
+        })],
+    [/^WSHFT (\d{4}|\d\d)( FROPA)?/, (m, station) => remarkText(m[2] ? 'windShiftFront' : 'windShift', { time: describeTime(m[1], station) })],
+    [new RegExp(`^(TWR|SFC) VIS (${MILES})`), (m) => remarkText(`visibility${m[1]}`, { visibility: describeMiles(m[2]) })],
+    [new RegExp(`^VIS (${MILES})V(${MILES})`), (m) => remarkText('visibilityVariable', { from: describeMiles(m[1]), to: describeMiles(m[2]) })],
+    [new RegExp(`^VIS (${DIRECTION}(?:-${DIRECTION})*) (${MILES})`), (m) => remarkText('visibilityAt', { place: describeDirection(m[1]), visibility: describeMiles(m[2]) })],
+    [new RegExp(`^VIS (${MILES}) (${RUNWAY})`), (m) => remarkText('visibilityAt', { place: describeSite(m[2]), visibility: describeMiles(m[1]) })],
+    [new RegExp(`^(?:(OCNL|FRQ|CONS) )?LTG((?:CG|IC|CC|CA)*)(?: (${PLACES}))?${MOVEMENT}`), (m) => {
+            const details = [m[1] && remarkText(`lightning.${m[1]}`), ...(m[2].match(/../g) || []).map((type) => remarkText(`lightning.${type}`)),
+                m[3] && describePlaces(m[3]), m[4] && describeMovement(m[4])].filter(Boolean);
+            return details.length ? remarkText('weather', { weather: remarkText('lightning'), details: details.join(', ') }) : remarkText('lightning');
+        }],
+    [/^\S+/, (m, station) => describeBeginEnd(m[0], station)],
+    [new RegExp(`^(TS|CB|TCU|CBMAM|ACSL|SCSL|CCSL|VIRGA|(?:VC)?(?:SH|TS|FG|PO|BL..|SS|DS))(?: (${PLACES}))?${MOVEMENT}`), (m) => {
+            const isCloud = !!remarkTexts[`cloud.${m[1]}`];
+            const weather = isCloud ? remarkText(`cloud.${m[1]}`) : describeCondition(m[1], false);
+            const details = [m[2] && describePlaces(m[2]), m[3] && describeMovement(m[3])].filter(Boolean);
+            if (!weather || (!details.length && m[1] !== 'VIRGA'))
+                return null;
+            return details.length ? remarkText('weather', { weather, details: details.join(', ') }) : weather;
+        }],
+    [new RegExp(`^GR (LESS THAN )?(${MILES})(?: IN)?`), (m) => remarkText(m[1] ? 'hailSmaller' : 'hail', { size: `${m[2]} in (${(parseFraction(m[2]) * 2.54).toFixed(1)} cm)` })],
+    [/^CIG (\d{3})V(\d{3})/, (m) => remarkText('ceilingVariable', { from: Number(m[1]) * 100, to: Number(m[2]) * 100 })],
+    [new RegExp(`^CIG (\\d{3}) (${RUNWAY}|${PLACES})`), (m) => remarkText('ceilingAt', { place: describeSite(m[2]), height: Number(m[1]) * 100 })],
+    [new RegExp(`^([A-Z]{2}|[A-Z]{4}) (${COVER})(\\d{3})`), (m) => {
+            const weather = describeCondition(m[1], false);
+            if (!weather)
+                return null;
+            const height = Number(m[3]) * 100;
+            return remarkText(height ? 'obscurationAloft' : 'obscuration', { weather, eighths: EIGHTHS[m[2]], height });
+        }],
+    [new RegExp(`^(${COVER})(\\d{3})? V (${COVER})(?:\\d{3})?`), (m) => {
+            const clouds = { from: describeCover(m[1]), to: describeCover(m[3]) };
+            return m[2] ? remarkText('skyVariableAt', Object.assign(Object.assign({}, clouds), { height: Number(m[2]) * 100 })) : remarkText('skyVariable', clouds);
+        }],
+    [/^PRESRR/, simple('pressureRising')],
+    [/^PRESFR/, simple('pressureFalling')],
+    [/^SLP(\d{3})/, (m, station) => describeSeaLevelPressure(m[1], station)],
+    [/^SLP(?:NO|\/\/\/)/, simple('seaLevelPressureMissing')],
+    [/^ACFT MSHP/, simple('mishap')],
+    [/^NOSPECI/, simple('noSpeci')],
+    [/^SNINCR (\d+)\/(\d+)/, (m) => remarkText('snowIncreasing', { increase: describeInches(Number(m[1])), depth: describeInches(Number(m[2])) })],
+    [/^T([01])(\d{3})(?:([01])(\d{3})|\/{4})?/, (m) => m[4]
+            ? remarkText('temperatureDew', { temperature: describeTemperature(m[1], m[2]), dew: describeTemperature(m[3], m[4]) })
+            : remarkText('temperature', { temperature: describeTemperature(m[1], m[2]) })],
+    [/^(RVRNO|PWINO|PNO|FZRANO|TSNO)/, (m) => remarkText(`sensor.${m[1]}`)],
+    [new RegExp(`^(VISNO|CHINO)(?: (${RUNWAY}|${PLACES}))?`), (m) => remarkText(`sensor.${m[1]}`) + (m[2] ? ` (${describeSite(m[2])})` : '')],
+    [/^\$/, simple('maintenance')],
+];
+
+// Pressure tendency and cloud types: groups that North American stations have in common
+const NORTH_AMERICAN_RULES = [
+    [/^5([0-8])(\d{3})/, (m) => {
+            if (m[2] === '999')
+                return null;
+            const change = Number(m[2]) / 10;
+            return remarkText('pressureChange', { change: `${change && m[1] !== '4' ? (Number(m[1]) < 4 ? '+' : '-') : ''}${change.toFixed(1)}` });
+        }],
+    [/^8\/([\d/])([\d/])([\d/])/, (m) => remarkText('cloudTypes', { low: m[1], middle: m[2], high: m[3] })],
+];
+
+// Additive data in inches and degrees, as only US stations report them
+const US_RULES = [
+    [/^P(\d{4}|\/{4})/, (m) => remarkText('precipitationHour', { amount: describeAmount(m[1]) })],
+    [/^6(\d{4}|\/{4})/, (m, { hour, minute }) => {
+            // Six hours at 00, 06, 12 and 18 UTC, else three. The report is made some minutes before the hour.
+            const reportHour = Number(hour) + (minute >= 40 ? 1 : 0);
+            return remarkText('precipitation', { hours: reportHour % 6 === 0 ? 6 : 3, amount: describeAmount(m[1]) });
+        }],
+    [/^7(\d{4}|\/{4})/, (m) => remarkText('precipitation', { hours: 24, amount: describeAmount(m[1]) })],
+    [/^I([136])(\d{3}|\/{3})/, (m) => remarkText('ice', { hours: m[1], amount: describeAmount(m[2]) })],
+    [/^4\/(\d{3})/, (m) => remarkText('snowDepth', { depth: describeInches(Number(m[1])) })],
+    [/^933(\d{3})/, (m) => remarkText('snowWater', { amount: `${(Number(m[1]) / 10).toFixed(1)} in (${Math.round(Number(m[1]) * 2.54)} mm)` })],
+    [/^98(\d{3})/, (m) => remarkText('sunshine', { minutes: Number(m[1]) })],
+    [/^4([01])(\d{3})([01])(\d{3})/, (m) => remarkText('temperatureDay', { max: describeTemperature(m[1], m[2]), min: describeTemperature(m[3], m[4]) })],
+    [/^1([01])(\d{3})/, (m) => remarkText('temperatureMax', { temperature: describeTemperature(m[1], m[2]) })],
+    [/^2([01])(\d{3})/, (m) => remarkText('temperatureMin', { temperature: describeTemperature(m[1], m[2]) })],
+];
+
+// Pairs of code and meaning, in the order of the report. Unknown remarks have the code "RMK" and their own text
+function describeRemarks(raw) {
+    const [report, ...remarks] = raw.trim().split(/\s+RMK(?:\s+|$)/);
+    let rest = remarks.join(' ').replace(/[;=]+(?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+    const { icao, time, press } = parse_metar(report);
+    const station = { hour: time ? pad2(time.getUTCHours()) : '--', minute: time ? time.getUTCMinutes() : 0, qnhHpa: press ? press.hpa : null };
+    const rules = [
+        ...RULES,
+        ...(/^[KPTCM]/.test(icao) ? NORTH_AMERICAN_RULES : []),
+        ...(/^(?:K|P|T[IJ])/.test(icao) ? US_RULES : []),
+    ];
+    const rows = [];
+    let unknown = [];
+    const endUnknown = () => {
+        if (unknown.length)
+            rows.push(['RMK', unknown.join(' ')]);
+        unknown = [];
+    };
+    const describeNext = () => {
+        for (const [pattern, describe] of rules) {
+            const match = rest.match(pattern);
+            if (!match || !/^(?: |$)/.test(rest.slice(match[0].length)))
+                continue;
+            const result = describe(match, station);
+            if (result)
+                return { length: match[0].length, rows: typeof result === 'string' ? [[match[0], result]] : result };
+        }
+        return null;
+    };
+    while (rest) {
+        const found = describeNext();
+        if (found) {
+            endUnknown();
+            found.rows.forEach(([code, meaning]) => rows.push([code, capitalize(meaning)]));
+            rest = rest.slice(found.length).trim();
+        }
+        else {
+            const [word] = rest.split(' ');
+            unknown.push(word);
+            rest = rest.slice(word.length).trim();
+        }
+    }
+    endUnknown();
+    return rows;
 }
 
 function formatWind(wind) {
@@ -1633,8 +1880,9 @@ function getDetails(metar, airport, widgetStore) {
     if (metar.temp) {
         const unit = widgetStore.tempInCelsius ? 'c' : 'f';
         const degrees = (value) => Math.round(value[unit]) + '°' + unit.toUpperCase();
-        rows.push(['Temp / Dew', degrees(metar.temp.temp) + ' / ' + degrees(metar.temp.dew)]);
-        rows.push(['Humidity', calcRelativeHumidity(metar.temp.temp.c, metar.temp.dew.c) + ' %']);
+        const { temp, dew } = metar.temp;
+        rows.push(['Temp / Dew', degrees(temp) + (dew ? ' / ' + degrees(dew) : '')]);
+        if (dew) rows.push(['Humidity', calcRelativeHumidity(temp.c, dew.c) + ' %']);
     }
     if (metar.press) {
         rows.push(['QNH', widgetStore.qnhInHpa ? Math.round(metar.press.hpa) + ' hPa' : metar.press.inhg.toFixed(2) + ' inHg']);
@@ -1694,6 +1942,7 @@ function fillMetarSection(section, metarString) {
     };
     appendGroup('Current weather', observed.length > 0 ? observed : [['', 'No weather or clouds reported']]);
     appendGroup('Supplementary information', supplementary);
+    appendGroup('Remarks', describeRemarks(metarString));
 }
 
 // HUD mode: the content of the sections has no background, so that the widget hides less of the view

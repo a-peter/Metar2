@@ -218,6 +218,14 @@
     width: 100%;
 }
 
+/* Wide enough for most codes of the remarks, longer ones wrap */
+#Ape42_xmetar_metar .xmetar-label {
+    box-sizing: border-box;
+    width: 110px;
+    padding-right: 6px;
+    word-wrap: break-word;
+}
+
 #Ape42_xmetar_airport_name {
     flex: 1 1 0;
     font-weight: bold;
