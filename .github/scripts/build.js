@@ -44,7 +44,11 @@ if (fs.existsSync(ciOld) && !fs.existsSync(ciNew)) {
 
 // ── Inject source files into JSON template ────────────────────────────────────
 
-const codeJs   = crlf(fs.readFileSync('code.js',   'utf8'));
+const versionLine = /^const VERSION = '[^']*';/m;
+const source      = fs.readFileSync('code.js', 'utf8');
+if (!versionLine.test(source)) throw new Error('code.js has no line "const VERSION = ..."');
+
+const codeJs   = crlf(source.replace(versionLine, `const VERSION = '${version}';`));
 const codeCss  = crlf(fs.readFileSync('code.css',  'utf8'));
 const codeHtml = crlf(fs.readFileSync('code.html', 'utf8'));
 

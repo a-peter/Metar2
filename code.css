@@ -179,6 +179,16 @@
     padding: 0 2px;
 }
 
+#Ape42_xmetar_version {
+    color: #ccc;
+    font-size: 11px;
+    text-align: center;
+}
+
+#Ape42_xmetar.hud #Ape42_xmetar_version {
+    color: white;
+}
+
 #Ape42_xmetar.hud .xmetar-settings .xmetar-button {
     background-color: rgba(64, 64, 64, 0.75);
 }

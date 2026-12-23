@@ -1,4 +1,5 @@
-// Version 1.10
+// Shown in the widget. The release build replaces it with the version of the Git tag.
+const VERSION = '1.10';
 // Author: Ape42
 // Description: xMETAR widget for Flow Pro - displays METAR information for a given ICAO code including wind and cloud diagram.
 // Usage: Type "xmetar &lt;ICAO&gt;" in Flow Pro search to get METAR information for the given ICAO code.
@@ -2079,6 +2080,7 @@ html_created(el => {
     this.metar_el = el.querySelector('#Ape42_xmetar_metar');
     this.details_el = el.querySelector('#Ape42_xmetar_details');
     this.frequencies_el = el.querySelector('#Ape42_xmetar_frequencies');
+    el.querySelector('#Ape42_xmetar_version').textContent = 'v' + VERSION;
 
     showLiveWeather.call(this, this.widgetStore.isLiveWeather);
     setSectionOpen(this.metar_el, this.widgetStore.metarOpen);
