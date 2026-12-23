@@ -54,16 +54,15 @@ this.widgetStore = {
 this.$api.datastore.import(this.widgetStore);
 this.widgetStore.active = false; // Always start hidden — METAR data is not persisted between sessions
 
-// Settings definition
-settings_define({
+// Settings definition. Flow copies the values, so it is repeated when a button of the widget changes one.
+const defineSettings = () => settings_define({
     tempInCelsius: {
         label: 'Temperature in °C',
         type: 'checkbox',
         description: 'Choose temperature units: C or F',
         value: this.widgetStore.tempInCelsius,
         changed: (value) => {
-            this.widgetStore.tempInCelsius = value;
-            this.$api.datastore.export(this.widgetStore);
+            applySetting.call(this, 'tempInCelsius', value);
         }
     },
     qnhInHpa: {
@@ -72,8 +71,7 @@ settings_define({
         description: 'Choose QNH units: hPa or inHg',
         value: this.widgetStore.qnhInHpa,
         changed: (value) => {
-            this.widgetStore.qnhInHpa = value;
-            this.$api.datastore.export(this.widgetStore);
+            applySetting.call(this, 'qnhInHpa', value);
         }
     },
     showDA: {
@@ -82,8 +80,7 @@ settings_define({
         description: 'Show density altitude on the widget',
         value: this.widgetStore.showDA,
         changed: (value) => {
-            this.widgetStore.showDA = value;
-            this.$api.datastore.export(this.widgetStore);
+            applySetting.call(this, 'showDA', value);
         }
     },
     minRwyLengthFt: {
@@ -141,6 +138,14 @@ settings_define({
         }
     }
 });
+defineSettings();
+
+// Saves a setting of the details table and shows the result
+function applySetting(setting, value) {
+    this.widgetStore[setting] = value;
+    this.$api.datastore.export(this.widgetStore);
+    if (this.metar && this.details_el) renderDetails.call(this);
+}
 
 // Check for live Weather and add/remove class for metar bar in widget.
 loop_1hz(() => {
@@ -1659,11 +1664,19 @@ function appendRows(content, rows) {
     }
 }
 
-// Fills a section with [label, value] rows
-function fillSection(section, rows) {
-    const content = section.querySelector('.xmetar-content');
-    content.innerHTML = '';
-    appendRows(content, rows);
+// Fills an element with [label, value] rows
+function fillTable(table, rows) {
+    table.innerHTML = '';
+    appendRows(table, rows);
+}
+
+// Fills the details table. Its buttons show the current setting and switch to the other one.
+function renderDetails() {
+    const { tempInCelsius, qnhInHpa, showDA } = this.widgetStore;
+    fillTable(this.details_el.querySelector('.xmetar-table'), getDetails(this.metar, this.airport, this.widgetStore));
+    this.details_el.querySelector('#Ape42_xmetar_temp_unit').textContent = tempInCelsius ? '°C' : '°F';
+    this.details_el.querySelector('#Ape42_xmetar_qnh_unit').textContent = qnhInHpa ? 'hPa' : 'inHg';
+    this.details_el.querySelector('#Ape42_xmetar_da').textContent = showDA ? 'DA on' : 'DA off';
 }
 
 // Fills the METAR section with the explanation of the report
@@ -1717,9 +1730,9 @@ function renderHtml() {
     showBadge(this.host_el.querySelector('#Ape42_xmetar_colour_state'), getColourState(this.metar));
 
     fillMetarSection(this.metar_el, this.metar_string);
-    fillSection(this.details_el, getDetails(this.metar, airport, this.widgetStore));
+    renderDetails.call(this);
     const frequencies = getFrequencies(airport);
-    fillSection(this.frequencies_el, frequencies);
+    fillTable(this.frequencies_el.querySelector('.xmetar-content'), frequencies);
     this.frequencies_el.style.display = frequencies.length > 0 ? '' : 'none';
 }
 
@@ -1778,6 +1791,13 @@ function initClicks() {
         return true;
     };
 
+    const switchIfClicked = (e, id, setting) => {
+        if (!isOn(e, this.host_el.querySelector(id))) return false;
+        applySetting.call(this, setting, !this.widgetStore[setting]);
+        defineSettings();
+        return true;
+    };
+
     this.host_el.addEventListener('click', (e) => {
         if (Math.abs(e.clientX - downX) > dragPx || Math.abs(e.clientY - downY) > dragPx) return;
         // The buttons are inside the header of the METAR section, so they come first
@@ -1788,7 +1808,10 @@ function initClicks() {
         } else {
             toggleIfClicked(e, this.metar_el, 'metarOpen')
                 || toggleIfClicked(e, this.details_el, 'detailsOpen')
-                || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen');
+                || toggleIfClicked(e, this.frequencies_el, 'frequenciesOpen')
+                || switchIfClicked(e, '#Ape42_xmetar_temp_unit', 'tempInCelsius')
+                || switchIfClicked(e, '#Ape42_xmetar_qnh_unit', 'qnhInHpa')
+                || switchIfClicked(e, '#Ape42_xmetar_da', 'showDA');
         }
         this.$api.datastore.export(this.widgetStore);
     });

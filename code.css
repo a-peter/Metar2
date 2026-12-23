@@ -138,6 +138,29 @@
     display: flex;
 }
 
+/* The details have their table on the left and buttons for the settings on the right */
+#Ape42_xmetar .open .xmetar-content .xmetar-table {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+
+#Ape42_xmetar .xmetar-settings {
+    flex: 0 0 auto;
+    width: 56px;
+}
+
+#Ape42_xmetar .xmetar-settings .xmetar-button {
+    margin: 2px 0 6px 0;
+    padding: 0 2px;
+}
+
+#Ape42_xmetar.hud .xmetar-settings .xmetar-button {
+    background-color: rgba(64, 64, 64, 0.75);
+}
+
 /* Tables: two label/value pairs side by side */
 #Ape42_xmetar .xmetar-row {
     display: flex;
