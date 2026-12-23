@@ -172,13 +172,8 @@ function celsius2fahrenheit(celsius) { return celsius * 1.8 + 32; }
 function inhg2hpa(inhg) { return inhg * 33.863889532611; }
 function hpa2inhg(hpa) { return hpa * 0.02952998057228; }
 
-function fixWindUnits(unit) {
-    if (unit === "MPS") {
-        console.log("Wind unit " + unit + ". Please report");
-    } else if (unit === "KMH") {
-        console.log("Wind unit " + unit + ". Please report");
-    }
-}
+const knotsPerUnit = { KT: 1, MPS: 1.943844, KMH: 0.539957 };
+function toKnots(value, unit) { return Math.round(Number(value) * knotsPerUnit[unit]); }
 
 // METAR parsing function
 function parse_metar(metar) {
@@ -229,12 +224,12 @@ function parse_metar(metar) {
             case 2:
                 // Wind, skipt AUTO if present
                 if (metar_parts[i] != 'AUTO') {
-                    match = metar_parts[i].match(/^(\d\d\d|VRB)P?(\d+)(?:G(\d+))?(KT|MPS|KMH)/);
+                    match = metar_parts[i].match(/^(\d\d\d|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)/);
                     if (match) {
                         metar_data.wind = {};
                         metar_data.wind.degrees = match[1] === "VRB" ? "VRB" : Number(match[1]);
-                        metar_data.wind.speed = Number(match[2]);
-                        metar_data.wind.gusts = (match[3] && match[3].length > 0 ? Number(match[3]) : null);
+                        metar_data.wind.speed = toKnots(match[2], match[4]);
+                        metar_data.wind.gusts = match[3] ? toKnots(match[3], match[4]) : null;
 
                         if (metar_parts[i+1] && metar_parts[i+1] !== "CAVOK" && metar_parts[i+1].indexOf("V", 0) >= 0) {
                             const match2 = metar_parts[i+1].match(/^(\d\d\d)V(\d\d\d)/);
@@ -244,7 +239,6 @@ function parse_metar(metar) {
                                 i += 1;
                             }
                         }
-                        // fixWindUnits(match[4]); // TODO: implement unit conversion if needed, but in which case?
 
                         mode = 3;
                     } else {
@@ -471,7 +465,7 @@ function buildMetarSubtext(metar, airport, widgetStore) {
     if (metar.wind) {
         const w = metar.wind;
         let windStr;
-        if (w.speed === 0) {
+        if (w.speed === 0 && !w.gusts) {
             windStr = 'Calm';
         } else if (w.degrees === 'VRB') {
             windStr = 'Variable at ' + w.speed + 'kt';
@@ -1051,10 +1045,6 @@ function drawClouds(ctx, x, bottom, width, height, metar) {
     }
 }
 
-function degToRad(deg) {
-    return (deg - 90) * (Math.PI / 180);
-}
-
 // Map of the runways, taken over from the EFB app xMetarEFB: true positions, directions and lengths,
 // scaled to fit into a square with north up.
 const mapSize = 240; // edge length of the square
@@ -1316,80 +1306,68 @@ function drawHelipad(ctx, x, y) {
     drawText(ctx, 'H', x, y, 22);
 }
 
-function drawArrow(x, y, angle, length, color = "red") {
-    const half = length / 2;
+// Wind, taken over from the EFB app xMetarEFB
+const WIND_WIDTH = 78;
+const WIND_HEIGHT = 72;
 
-    this.ctx.save();
-    this.ctx.translate(x, y);
-    this.ctx.rotate(angle);
+/** Compass degrees to canvas angle. */
+const rad = (deg) => ((deg - 90) * Math.PI) / 180;
 
-    this.ctx.beginPath();
-    this.ctx.moveTo(-half, 0);
-    this.ctx.lineTo(half, 0);
-    this.ctx.moveTo(-half, 0);
-    this.ctx.lineTo(-half + 10, 6);
-    this.ctx.moveTo(-half, 0);
-    this.ctx.lineTo(-half + 10, -6);
-
-    this.ctx.strokeStyle = color;
-    this.ctx.lineWidth = 2;
-    this.ctx.stroke();
-    this.ctx.restore();
+function windColors(speed) {
+    if (speed <= 10)
+        return ['#00ff00', 'rgba(90,255,90,0.3)'];
+    if (speed <= 20)
+        return ['#ffff00', 'rgba(255,255,90,0.35)'];
+    if (speed <= 30)
+        return ['#ff8c00', 'rgba(255,165,0,0.4)'];
+    return ['#ff6060', 'rgba(255,90,90,0.4)'];
 }
 
-function drawWindSpeed(cx, cy, angleRad, arrowLength, speed, color = "red") {
-    if (speed == null) return;
-
-    const offset = -5; // distance beyond arrow tip
-
-    const tx = cx + Math.cos(angleRad) * (arrowLength + offset);
-    const ty = cy + Math.sin(angleRad) * (arrowLength + offset);
-
-    this.ctx.save();
-    this.ctx.font = "bold 13px sans-serif";
-    this.ctx.fillStyle = color;
-    this.ctx.textAlign = "center";
-    this.ctx.textBaseline = "middle";
-
-    this.ctx.fillText(`${speed}`, tx, ty);
-    this.ctx.restore();
-}
-
-function drawWind(cx, cy, r, wind, length = 40) {
-    let color = "red", fillColor = "rgba(255,90,90,0.25)";
-
-    if (!isNaN(wind.speed)) {
-        if (wind.speed <= 10) { color = "lime"; fillColor = "rgba(90,255,90,0.15)"; }
-        if (wind.speed > 10 && wind.speed <= 20) { color = "yellow"; fillColor = "rgba(255,255,90,0.25)"; }
-        if (wind.speed > 20 && wind.speed <= 30) { color = "darkOrange"; fillColor = "rgba(255,165,0,0.25)"; }
+/** Arrow with the speed below it, in a box of WIND_WIDTH x WIND_HEIGHT around the given center. */
+function drawWind(ctx, cx, cy, wind) {
+    const [color, fill] = windColors(Math.max(wind.speed, wind.gusts || 0));
+    if (wind.speed === 0 && !wind.gusts) {
+        drawText(ctx, 'No Wind', cx, cy, 13, color);
+        return;
     }
-    
-    if (wind.degrees === "VRB" || wind.speed == 0) {
-        this.ctx.save();
-        this.ctx.font = "bold 18px sans-serif";
-        this.ctx.fillStyle = color;
-        this.ctx.textAlign = "center";
-        this.ctx.textBaseline = "middle";
-        this.ctx.fillText(wind.speed == 0 ? "No Wind" : "VRB", cx, cy);
-        this.ctx.restore();
-        drawWindSpeed.call(this, cx, cy - 15, degToRad(0), 10, wind.speed + "kt", color);
-    } else {
-        const a = degToRad(wind.degrees);
-
-        if (wind.from && wind.to) {
-            const startRad = degToRad(wind.from + 180);
-            const endRad = degToRad(wind.to + 180);
-            this.ctx.beginPath();
-            this.ctx.moveTo(cx, cy);
-            this.ctx.arc(cx, cy, length + 5, startRad, endRad);
-            this.ctx.closePath();
-            this.ctx.fillStyle = fillColor;
-            this.ctx.fill();
-            debug_on && console.log(`Drawing wind variation arc from ${wind.from} to ${wind.to}`);
+    const speed = `${wind.speed}${wind.gusts ? ` G ${wind.gusts}` : ''} kt`;
+    drawText(ctx, speed, cx, cy + WIND_HEIGHT / 2 - 10, 14, color);
+    const y = cy - 9;
+    if (wind.degrees === 'VRB') {
+        drawText(ctx, 'VRB', cx, y + 8, 18, color);
+        return;
+    }
+    // Arrow and sector begin where the wind comes from and point to where it blows.
+    const arrow = rad(wind.degrees + 180);
+    const angles = [arrow];
+    if (wind.from != null && wind.to != null) {
+        const spread = (wind.to - wind.from + 360) % 360;
+        for (let i = 0; i <= 20; i++)
+            angles.push(rad(wind.from + 180 + (spread * i) / 20));
+    }
+    // Fit both into the space above the text, however wide the sector is.
+    const xs = [0, ...angles.map(Math.cos)];
+    const ys = [0, ...angles.map(Math.sin)];
+    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const length = Math.min(46, (WIND_WIDTH - 8) / (maxX - minX), 48 / (maxY - minY));
+    ctx.save();
+    ctx.translate(cx - ((minX + maxX) / 2) * length, y - ((minY + maxY) / 2) * length);
+    if (angles.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        angles.slice(1).forEach((angle) => ctx.lineTo(Math.cos(angle) * length, Math.sin(angle) * length));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        for (const angle of [angles[1], angles[angles.length - 1]]) {
+            drawLine(ctx, 0, 0, Math.cos(angle) * length, Math.sin(angle) * length, color, 1);
         }
-        drawArrow.call(this, cx, cy, degToRad(wind.degrees), length, color);
-        drawWindSpeed.call(this, cx, cy, degToRad(wind.degrees + 180), length, wind.speed + "kt", color);
     }
+    ctx.rotate(arrow);
+    drawLine(ctx, 0, 0, length, 0, color, 2.5);
+    drawLine(ctx, length, 0, length - 10, 6, color, 2.5);
+    drawLine(ctx, length, 0, length - 10, -6, color, 2.5);
+    ctx.restore();
 }
 
 function formatVisibility(visibility) {
@@ -1576,11 +1554,10 @@ function describeTrendGroup(group) {
     if (weather) return weather;
     const wind = group.match(/^(\d{3}|VRB)P?(\d+)(?:GP?(\d+))?(KT|MPS|KMH)$/);
     if (wind) {
-        const knots = (value) => Math.round(Number(value) * { KT: 1, MPS: 1.943844, KMH: 0.539957 }[wind[4]]);
         return 'wind ' + formatWind({
             degrees: wind[1] === 'VRB' ? 'VRB' : Number(wind[1]),
-            speed: knots(wind[2]),
-            gusts: wind[3] ? knots(wind[3]) : null,
+            speed: toKnots(wind[2], wind[4]),
+            gusts: wind[3] ? toKnots(wind[3], wind[4]) : null,
         });
     }
     if (/^\d{4}$/.test(group)) return 'visibility ' + (group === '9999' ? '>= 10 km' : Number(group) + ' m');
@@ -1751,8 +1728,8 @@ function doRender() {
             drawHelipad(this.ctx, left + mapSize / 2, top + mapSize / 2);
         }
         if (this.metar.wind) {
-            const place = findFreePlace(strips, mapSize, 110, 100);
-            drawWind.call(this, left + place.x, top + place.y, 0, this.metar.wind, 50);
+            const place = findFreePlace(strips, mapSize, WIND_WIDTH, WIND_HEIGHT);
+            drawWind(this.ctx, left + place.x, top + place.y, this.metar.wind);
         }
         drawClouds(this.ctx, 288, 240, 150, 215, this.metar);
     }
