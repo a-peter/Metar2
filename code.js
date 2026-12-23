@@ -299,7 +299,7 @@ const TEXTS = {
         'remark.temperatureMax': 'highest temperature in the last 6 h: {temperature}',
         'remark.temperatureMin': 'lowest temperature in the last 6 h: {temperature}',
         'widget.noMetar': 'No METAR loaded',
-        'widget.preset': 'Weather preset is active, the METAR shows real weather.',
+        'warning.preset': 'Preset "{name}" is active, the METAR shows real weather.',
         'widget.inAir': 'In Air',
         'search.icao': 'Enter ICAO code to get METAR information',
         'search.position': 'Get METAR close to current aircraft position',
@@ -587,7 +587,7 @@ const TEXTS = {
         'remark.temperatureMax': 'Höchste Temperatur der letzten 6 h: {temperature}',
         'remark.temperatureMin': 'Tiefste Temperatur der letzten 6 h: {temperature}',
         'widget.noMetar': 'Kein METAR geladen',
-        'widget.preset': 'Wetter-Preset aktiv, METAR zeigt echtes Wetter.',
+        'warning.preset': 'Preset „{name}“ aktiv, METAR zeigt echtes Wetter.',
         'widget.inAir': 'In der Luft',
         'search.icao': 'ICAO-Code eingeben, um das METAR abzurufen',
         'search.position': 'METAR nahe der aktuellen Flugzeugposition abrufen',
@@ -875,7 +875,7 @@ const TEXTS = {
         'remark.temperatureMax': 'temperatura máxima de las últimas 6 h: {temperature}',
         'remark.temperatureMin': 'temperatura mínima de las últimas 6 h: {temperature}',
         'widget.noMetar': 'Ningún METAR cargado',
-        'widget.preset': 'Preajuste meteorológico activo, el METAR muestra el tiempo real.',
+        'warning.preset': 'Preajuste «{name}» activo, el METAR muestra el tiempo real.',
         'widget.inAir': 'En vuelo',
         'search.icao': 'Introduzca un código OACI para obtener el METAR',
         'search.position': 'Obtener el METAR cercano a la posición actual del avión',
@@ -1163,7 +1163,7 @@ const TEXTS = {
         'remark.temperatureMax': 'viimeisten 6 h ylin lämpötila: {temperature}',
         'remark.temperatureMin': 'viimeisten 6 h alin lämpötila: {temperature}',
         'widget.noMetar': 'METARia ei ole ladattu',
-        'widget.preset': 'Sään esiasetus käytössä, METAR näyttää todellisen sään.',
+        'warning.preset': 'Esiasetus ”{name}” käytössä, METAR näyttää todellisen sään.',
         'widget.inAir': 'Ilmassa',
         'search.icao': 'Hae METAR antamalla ICAO-koodi',
         'search.position': 'Hae METAR koneen nykyisen sijainnin läheltä',
@@ -1451,7 +1451,7 @@ const TEXTS = {
         'remark.temperatureMax': 'température maximale des 6 dernières heures : {temperature}',
         'remark.temperatureMin': 'température minimale des 6 dernières heures : {temperature}',
         'widget.noMetar': 'Aucun METAR chargé',
-        'widget.preset': 'Préréglage météo actif, le METAR indique la météo réelle.',
+        'warning.preset': 'Préréglage « {name} » actif, le METAR indique la météo réelle.',
         'widget.inAir': 'En vol',
         'search.icao': 'Saisir un code OACI pour obtenir le METAR',
         'search.position': 'Obtenir le METAR proche de la position actuelle de l\'avion',
@@ -1739,7 +1739,7 @@ const TEXTS = {
         'remark.temperatureMax': 'temperatura massima delle ultime 6 h: {temperature}',
         'remark.temperatureMin': 'temperatura minima delle ultime 6 h: {temperature}',
         'widget.noMetar': 'Nessun METAR caricato',
-        'widget.preset': 'Preset meteo attivo, il METAR indica il meteo reale.',
+        'warning.preset': 'Preset "{name}" attivo, il METAR indica il meteo reale.',
         'widget.inAir': 'In volo',
         'search.icao': 'Inserire un codice ICAO per ottenere il METAR',
         'search.position': 'Ottenere il METAR vicino alla posizione attuale dell\'aereo',
@@ -2027,7 +2027,7 @@ const TEXTS = {
         'remark.temperatureMax': '過去6時間の最高気温: {temperature}',
         'remark.temperatureMin': '過去6時間の最低気温: {temperature}',
         'widget.noMetar': 'METARが読み込まれていません',
-        'widget.preset': '天気プリセットが有効です。METARは実際の天気を示します。',
+        'warning.preset': 'プリセット「{name}」が有効です。METARは実際の天気を示します。',
         'widget.inAir': '飛行中',
         'search.icao': 'ICAOコードを入力してMETARを取得',
         'search.position': '航空機の現在地に近いMETARを取得',
@@ -2315,7 +2315,7 @@ const TEXTS = {
         'remark.temperatureMax': '지난 6시간 최고 기온: {temperature}',
         'remark.temperatureMin': '지난 6시간 최저 기온: {temperature}',
         'widget.noMetar': '불러온 METAR 없음',
-        'widget.preset': '날씨 프리셋 사용 중, METAR는 실제 날씨를 나타냅니다.',
+        'warning.preset': '날씨 프리셋 "{name}" 사용 중, METAR는 실제 날씨를 나타냅니다.',
         'widget.inAir': '비행 중',
         'search.icao': 'ICAO 코드를 입력하여 METAR 가져오기',
         'search.position': '항공기의 현재 위치와 가까운 METAR 가져오기',
@@ -2603,7 +2603,7 @@ const TEXTS = {
         'remark.temperatureMax': 'høyeste temperatur de siste 6 t: {temperature}',
         'remark.temperatureMin': 'laveste temperatur de siste 6 t: {temperature}',
         'widget.noMetar': 'Ingen METAR lastet',
-        'widget.preset': 'Værinnstilling aktiv, METAR viser virkelig vær.',
+        'warning.preset': 'Forhåndsinnstillingen «{name}» er aktiv, METAR viser virkelig vær.',
         'widget.inAir': 'I luften',
         'search.icao': 'Skriv inn en ICAO-kode for å hente METAR',
         'search.position': 'Hent METAR nær flyets gjeldende posisjon',
@@ -2891,7 +2891,7 @@ const TEXTS = {
         'remark.temperatureMax': 'hoogste temperatuur in de afgelopen 6 uur: {temperature}',
         'remark.temperatureMin': 'laagste temperatuur in de afgelopen 6 uur: {temperature}',
         'widget.noMetar': 'Geen METAR geladen',
-        'widget.preset': 'Weervoorinstelling actief, de METAR toont het echte weer.',
+        'warning.preset': 'Weervoorinstelling "{name}" actief, de METAR toont het echte weer.',
         'widget.inAir': 'In de lucht',
         'search.icao': 'Voer een ICAO-code in om de METAR op te halen',
         'search.position': 'METAR nabij de huidige vliegtuigpositie ophalen',
@@ -3179,7 +3179,7 @@ const TEXTS = {
         'remark.temperatureMax': 'najwyższa temperatura w ostatnich 6 h: {temperature}',
         'remark.temperatureMin': 'najniższa temperatura w ostatnich 6 h: {temperature}',
         'widget.noMetar': 'Nie załadowano METAR',
-        'widget.preset': 'Ustawienie pogody aktywne, METAR pokazuje rzeczywistą pogodę.',
+        'warning.preset': 'Ustawienie pogody „{name}” aktywne, METAR pokazuje rzeczywistą pogodę.',
         'widget.inAir': 'W powietrzu',
         'search.icao': 'Wpisz kod ICAO, aby pobrać METAR',
         'search.position': 'Pobierz METAR z okolic bieżącej pozycji samolotu',
@@ -3467,7 +3467,7 @@ const TEXTS = {
         'remark.temperatureMax': 'temperatura máxima das últimas 6 h: {temperature}',
         'remark.temperatureMin': 'temperatura mínima das últimas 6 h: {temperature}',
         'widget.noMetar': 'Nenhum METAR carregado',
-        'widget.preset': 'Predefinição de tempo ativa, o METAR mostra o tempo real.',
+        'warning.preset': 'Predefinição «{name}» ativa, o METAR mostra o tempo real.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Introduza um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -3755,7 +3755,7 @@ const TEXTS = {
         'remark.temperatureMax': 'temperatura máxima das últimas 6 h: {temperature}',
         'remark.temperatureMin': 'temperatura mínima das últimas 6 h: {temperature}',
         'widget.noMetar': 'Nenhum METAR carregado',
-        'widget.preset': 'Predefinição de tempo ativa, o METAR mostra o tempo real.',
+        'warning.preset': 'Predefinição "{name}" ativa, o METAR mostra o tempo real.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Digite um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -4043,7 +4043,7 @@ const TEXTS = {
         'remark.temperatureMax': 'максимальная температура за последние 6 ч: {temperature}',
         'remark.temperatureMin': 'минимальная температура за последние 6 ч: {temperature}',
         'widget.noMetar': 'METAR не загружен',
-        'widget.preset': 'Активен набор погоды, METAR показывает реальную погоду.',
+        'warning.preset': 'Активен набор погоды «{name}», METAR показывает реальную погоду.',
         'widget.inAir': 'В воздухе',
         'search.icao': 'Введите код ICAO, чтобы получить METAR',
         'search.position': 'Получить METAR рядом с текущей позицией самолёта',
@@ -4331,7 +4331,7 @@ const TEXTS = {
         'remark.temperatureMax': 'högsta temperatur de senaste 6 h: {temperature}',
         'remark.temperatureMin': 'lägsta temperatur de senaste 6 h: {temperature}',
         'widget.noMetar': 'Ingen METAR laddad',
-        'widget.preset': 'Väderförinställning aktiv, METAR visar verkligt väder.',
+        'warning.preset': 'Förinställningen "{name}" är aktiv, METAR visar verkligt väder.',
         'widget.inAir': 'I luften',
         'search.icao': 'Ange en ICAO-kod för att hämta METAR',
         'search.position': 'Hämta METAR nära flygplanets aktuella position',
@@ -4619,7 +4619,7 @@ const TEXTS = {
         'remark.temperatureMax': 'son 6 saatin en yüksek sıcaklığı: {temperature}',
         'remark.temperatureMin': 'son 6 saatin en düşük sıcaklığı: {temperature}',
         'widget.noMetar': 'METAR yüklenmedi',
-        'widget.preset': 'Hava durumu ayarı etkin, METAR gerçek havayı gösteriyor.',
+        'warning.preset': '"{name}" hava durumu ayarı etkin, METAR gerçek havayı gösteriyor.',
         'widget.inAir': 'Havada',
         'search.icao': 'METAR almak için ICAO kodu girin',
         'search.position': 'Uçağın mevcut konumuna yakın METAR\'ı al',
@@ -4907,7 +4907,7 @@ const TEXTS = {
         'remark.temperatureMax': '过去6小时最高温度: {temperature}',
         'remark.temperatureMin': '过去6小时最低温度: {temperature}',
         'widget.noMetar': '未加载METAR',
-        'widget.preset': '天气预设已启用，METAR显示真实天气。',
+        'warning.preset': '天气预设“{name}”已启用，METAR显示真实天气。',
         'widget.inAir': '飞行中',
         'search.icao': '输入ICAO代码以获取METAR',
         'search.position': '获取飞机当前位置附近的METAR',
@@ -5076,7 +5076,7 @@ let shownLanguage = currentLanguage() + simLanguage();
 // Shows all texts in the current language
 function applyLanguage() {
     if (!this.host_el) return;
-    this.host_el.querySelector('.xmetar-preset-warning').textContent = t('widget.preset');
+    showPresetWarning.call(this);
     this.host_el.querySelector('#Ape42_xmetar_frequencies .xmetar-title').textContent = t('heading.frequencies');
     if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
     showNotice.call(this);
@@ -5109,6 +5109,10 @@ loop_1hz(() => {
     const weather = askForWeather.call(this);
     if (!weather) return;
     const live = weather.index === 0;
+    if (weather.sPresetName !== this.preset_name) {
+        this.preset_name = weather.sPresetName;
+        showPresetWarning.call(this);
+    }
     if (live != this.widgetStore.isLiveWeather) {
         showLiveWeather.call(this, live);
         this.widgetStore.isLiveWeather = live;
@@ -5127,6 +5131,17 @@ function askForWeather() {
     }
     Coherent.trigger('EVENT_TO_VIEW_LISTENER', 'JS_LISTENER_WEATHER', 'ASK_UPDATE_PRESET');
     return weather;
+}
+
+// The simulator's own presets have a localisation key such as "TT:MENU.WEATHERTYPE_9CLEAR_SKY" as their name
+function getPresetWarning() {
+    const { sPresetName = '' } = this.$api.weather.get_weather() || {};
+    return t('warning.preset', { name: Utils.Translate(sPresetName) || sPresetName });
+}
+
+function showPresetWarning() {
+    if (!this.host_el) return;
+    this.host_el.querySelector('.xmetar-preset-warning').textContent = getPresetWarning.call(this);
 }
 
 // Marks the METAR line if a weather preset is active
@@ -5270,6 +5285,8 @@ function getStationNotice(station) {
         : ['status.positionStation', { station }];
 }
 
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 const italic = (text) => '<i>' + text + '</i>';
 
 function getMETAR(metar_raw, result, callback) {
@@ -5295,7 +5312,7 @@ function getMETAR(metar_raw, result, callback) {
     this.metar_string = metar_raw.metarString;
     console.log('Parsed METAR: ' + JSON.stringify(this.metar));
     // Check for live weather
-    result.subtext = this.widgetStore.isLiveWeather ? '' : '<p>' + t('widget.preset') + '</p>';
+    result.subtext = this.widgetStore.isLiveWeather ? '' : '<p>' + escapeHtml(getPresetWarning.call(this)) + '</p>';
     
     if (this.airport) {
         console.log(`Requested ICAO: ${this.airport.icao}, METAR ICAO: ${metar_raw.icao}`);
