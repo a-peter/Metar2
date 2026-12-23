@@ -1193,23 +1193,40 @@ function drawLine(ctx, x1, y1, x2, y2, color, width) {
     ctx.stroke();
 }
 
+// All values of RunwaySurfaceType in the MSFS SDK. Anything else is drawn in gray.
 const SURFACE_COLORS = {
     0: '#9e9e9e', // concrete
     1: '#4f7f4f', // grass
-    3: '#4f7f4f',
+    2: '#2f6f9f', // water (FSX)
+    3: '#4f7f4f', // bumpy grass
     4: '#4a4a4a', // asphalt
-    5: '#4f7f4f',
-    6: '#4f7f4f',
-    7: '#4f7f4f',
+    5: '#4f7f4f', // short grass
+    6: '#4f7f4f', // long grass
+    7: '#4f7f4f', // hard turf
+    8: '#eef3f7', // snow
+    9: '#b5dcee', // ice
+    10: '#777777', // urban
+    11: '#4f7f4f', // forest
     12: '#8b6b4f', // dirt
+    13: '#dcbfa6', // coral
     14: '#b5a27a', // gravel
+    15: '#5e4a3a', // oil-treated earth
+    16: '#7d8894', // steel mats
     17: '#5f6f7f', // bituminous
+    18: '#a0553f', // brick
+    19: '#6b6b6b', // macadam
+    20: '#a9804f', // planks
+    21: '#d8c48a', // sand
+    22: '#7a7068', // shale
     23: '#4a4a4a', // tarmac
-    26: '#2f6f9f', // water
-    27: '#2f6f9f',
-    28: '#2f6f9f',
-    29: '#2f6f9f',
-    30: '#2f6f9f',
+    24: '#a9804f', // Wright Flyer track (wooden rail)
+    26: '#2f6f9f', // ocean
+    27: '#2f6f9f', // water
+    28: '#2f6f9f', // pond
+    29: '#2f6f9f', // lake
+    30: '#2f6f9f', // river
+    31: '#2f6f9f', // waste water
+    32: '#777777', // paint
 };
 
 /** `x` and `y` are the upper left corner of the square. */
