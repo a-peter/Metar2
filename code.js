@@ -199,11 +199,11 @@ function parse_metar(metar) {
             mode = 3; // no wind reported, skipping to visibility
             // console.log('No wind reported');
         }
-        if (mode < 5 && metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV)(\d+)?/)) {
+        if (mode < 5 && metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV|\/{3}(\d{3}|\/{3})(CB|TCU)$)/)) {
             mode = 5; // no visibility or conditions reported, skipping to clouds
             // console.log('No visibility reported');
         }
-        if (mode < 6 && metar_parts[i].match(/(^(M?\d+)\/(M?\d+)$)|(^\/\/\/\/\/)/)) {
+        if (mode < 6 && metar_parts[i].match(/(^(M?\d+)\/(M?\d+)$)|(^\/\/\/\/\/$)/)) {
             mode = 6; // end of clouds, skipping to temperature
             // console.log('End of cloud report');
         }
@@ -288,6 +288,7 @@ function parse_metar(metar) {
                 break;
             case 4:
                 // Conditions
+                if (/^[+-]?TS/.test(metar_parts[i])) metar_data.thunderstorm = true;
                 match = metar_parts[i].match(/^(\+|-|VC|RE)?([A-Z][A-Z])([A-Z][A-Z])?([A-Z][A-Z])?$/);
                 if (match) {
                     // console.log(`Condition match: ${match}`);
@@ -303,12 +304,14 @@ function parse_metar(metar) {
                 break;
             case 5:
                 // Clouds
-                match = metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV)(\d+)?/);
+                // Amount or height may be missing ("BKN///CB", "//////CB"), which only matters for these cloud types
+                match = metar_parts[i].match(/^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/)
+                    || metar_parts[i].match(/^(FEW|SCT|BKN|OVC|\/{3})(\d{3}|\/{3})(CB|TCU)$/);
                 if (match) {
-                    if (!isNaN(match[2])) {
-                        debug_on && console.log(`xMETAR: Cloud match: ${match[1]} at ${match[2]}00 ft`);
-                        metar_data.clouds.push({'code': match[1], 'height': match[2] ? Number(match[2]) * 100 : null});
-                    }
+                    debug_on && console.log(`xMETAR: Cloud match: ${match[1]} at ${match[2]}00 ft`);
+                    const layer = { code: match[1], height: match[2] === '///' ? null : Number(match[2]) * 100 };
+                    if (match[3]) layer.type = match[3];
+                    metar_data.clouds.push(layer);
                     // may occur multiple times
                 }
                 break;
@@ -493,12 +496,12 @@ function buildMetarSubtext(metar, airport, widgetStore) {
     }
 
     if (metar.clouds && metar.clouds.length > 0) {
-        const coverageName = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Vert. Visibility' };
+        const coverageName = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Vert. Visibility', '///': 'Unknown amount' };
         const coveragePct  = { FEW: '25%', SCT: '50%', BKN: '75%', OVC: '100%', VV: '—' };
         const sorted = [...metar.clouds].sort((a, b) => b.height - a.height);
         let table = '<table><tr><th ' + thStyle + '>Clouds</th><th ' + thStyle + '>Height</th><th ' + thStyleLast + '>Percentage</th></tr>';
         for (const layer of sorted) {
-            table += '<tr><td ' + tdStyle + '>' + (coverageName[layer.code] || layer.code) + '</td><td ' + tdStyle + '>' + layer.height + 'ft</td><td>' + (coveragePct[layer.code] || '—') + '</td></tr>';
+            table += '<tr><td ' + tdStyle + '>' + (coverageName[layer.code] || layer.code) + (layer.type ? ' ' + layer.type : '') + '</td><td ' + tdStyle + '>' + (layer.height === null ? 'unknown' : layer.height + 'ft') + '</td><td>' + (coveragePct[layer.code] || '—') + '</td></tr>';
         }
         table += '</table>';
         html += table;
@@ -854,100 +857,198 @@ style(() => {
 const canvasWidth = 500;
 const canvasHeight = 260;
 
-// Drawing functions
-const cloudCounts = {
-  FEW: 2,
-  SCT: 4,
-  BKN: 7,
-  OVC: 10,
-  VV: 20,
+// Cloud layers, taken over from the EFB app xMetarEFB
+const MAX_CLOUD_FT = 5000;
+/** Where clouds without a reported height are drawn, marked with '?'. */
+const UNKNOWN_BASE_FT = 2000;
+
+/** The covered width roughly matches the reported eighths; denser layers are also darker. */
+const CLOUD_STYLES = {
+    FEW: { clouds: [[0.12, 0.16, 14], [0.64, 0.18, 16]], top: '#ffffff', bottom: '#c3ccd9' },
+    SCT: { clouds: [[0.02, 0.19, 16], [0.36, 0.24, 19], [0.78, 0.18, 15]], top: '#ffffff', bottom: '#aab5c5' },
+    BKN: { clouds: [[0, 0.3, 18], [0.34, 0.36, 21], [0.75, 0.25, 18]], top: '#e8ecf2', bottom: '#8490a2' },
+    OVC: { clouds: [[0, 1, 21]], top: '#bcc4d0', bottom: '#566171' },
+    VV: null,
+    '///': null,
 };
 
-function drawCloudLayer(x, yBottom, width, rowH, layer) {
-    const count = cloudCounts[layer.code] || 3;
-    const radius = 10; 
+/** Relative heights of the lobes, so that a cloud looks irregular but the same on every drawing. */
+const LOBE_HEIGHTS = [0.8, 1, 0.86, 0.96, 0.76, 0.92];
 
-    // Convert altitude to pixel Y
-    const baseFt = Math.min(layer.height, 5000);
-    const yBase = yBottom - (baseFt / 5000) * (rowH * 5);
-
-    const spacing = width / count;
-
-    this.ctx.save();
-    this.ctx.fillStyle = "rgba(255,255,255,0.6)";
-
-    if (layer.code === 'VV') {
-        this.ctx.save();
-        this.ctx.strokeStyle = "rgba(255, 64, 64, 0.6)";
-        this.ctx.lineWidth = 2;
-        this.ctx.setLineDash([5, 3]);
-        this.ctx.beginPath();
-        this.ctx.moveTo(x, yBase);
-        this.ctx.lineTo(x + width, yBase);
-        this.ctx.stroke();
-        this.ctx.restore();
-    } else {
-        for (let i = 0; i < count; i++) {
-            const cx = x + spacing * i + spacing / 2;
-            const cy = yBase - radius; // bottom touches cloud base
-
-            this.ctx.beginPath();
-            this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-            this.ctx.fill();
-        }
-    }
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = "bold 12px sans-serif";
-    this.ctx.textAlign = "left";
-    this.ctx.textBaseline = "middle";
-    this.ctx.fillText(layer.code, x + width + 6, yBase - (layer.code === 'VV' ? 0 : radius));
-
-    this.ctx.restore();
+function fillCircle(ctx, cx, cy, radius) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.fill();
 }
 
-function drawCloudDiagram(x, yBottom, width, height, clouds) {
-    const maxFt = 5000;
-    const stepFt = 1000;
-    const rows = maxFt / stepFt;
-    const rowH = height / rows;
-
-    this.ctx.save();
-
-    // Grid + labels
-    this.ctx.strokeStyle = "#ccc";
-    this.ctx.lineWidth = 1;
-    this.ctx.font = "11px sans-serif";
-    this.ctx.fillStyle = "#000";
-
-    for (let i = 0; i <= rows; i++) {
-        const y = yBottom - i * rowH;
-        this.ctx.beginPath();
-        this.ctx.moveTo(x, y);
-        this.ctx.lineTo(x + width, y);
-        this.ctx.stroke();
-
-        this.ctx.fillText(`${i * stepFt}`, x - 30, y + 4);
+/** A cloud with a flat base and a billowy top. */
+function drawCloud(ctx, x, base, width, height, style) {
+    const count = Math.max(3, Math.round(width / (height * 0.6)));
+    const endRadius = height * 0.3;
+    const lobes = []; // x and radius; every lobe stands on the base
+    for (let i = 0; i < count; i++) {
+        const isEnd = i === 0 || i === count - 1;
+        const radius = isEnd ? endRadius : (height / 2) * LOBE_HEIGHTS[i % LOBE_HEIGHTS.length];
+        lobes.push([x + endRadius + ((width - 2 * endRadius) * i) / (count - 1), radius]);
     }
+    // Every shape is filled on its own, because Coherent GT leaves holes where shapes of one path overlap.
+    // They share one gradient and therefore blend into a single cloud.
+    const body = ctx.createLinearGradient(0, base - height, 0, base);
+    body.addColorStop(0, style.top);
+    body.addColorStop(1, style.bottom);
+    ctx.fillStyle = body;
+    ctx.fillRect(x + endRadius, base - height * 0.5, width - 2 * endRadius, height * 0.5);
+    for (const [cx, radius] of lobes)
+        fillCircle(ctx, cx, base - radius, radius);
+    // Light from the upper left makes the lobes stand out.
+    for (const [cx, radius] of lobes) {
+        const lx = cx - radius * 0.25;
+        const ly = base - radius * 1.3;
+        const light = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius * 0.7);
+        light.addColorStop(0, 'rgba(255,255,255,0.6)');
+        light.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = light;
+        fillCircle(ctx, lx, ly, radius * 0.7);
+    }
+}
 
-    // Draw clouds
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = "bold 14px sans-serif";
-    this.ctx.textAlign = "center";
-    this.ctx.textBaseline = "middle";
-    if (!clouds || clouds.length === 0) {
-        this.ctx.fillText("CAVOK / NSC", x + width / 2, yBottom - height / 2);
-    } else {
-        const filteredClouds = clouds.filter(layer => layer.height <= 5000);
-        if (filteredClouds.length === 0) {
-            this.ctx.fillText("Clouds above 5000 ft", x + width / 2, yBottom - height - rowH / 2);
-        } else {
-            filteredClouds.forEach(layer => {
-                drawCloudLayer.call(this, x, yBottom, width, rowH, layer);
-            });
+/** Start and width of the towers of cumulonimbus and towering cumulus, as fractions of the diagram width. */
+const TOWERS = {
+    FEW: [[0.29, 0.42]],
+    SCT: [[0.04, 0.38], [0.58, 0.38]],
+    BKN: [[0, 0.32], [0.34, 0.32], [0.68, 0.32]],
+    OVC: [[0, 0.4], [0.3, 0.4], [0.6, 0.4]],
+    VV: [],
+    '///': [[0.29, 0.42]],
+};
+
+const TYPE_COLORS = { CB: '#ff6b6b', TCU: '#ffa040' };
+
+/** A cloud much higher than wide, built from rows of lobes that get narrower towards the top. */
+function drawTower(ctx, x, base, width, height, top, bottom) {
+    const body = ctx.createLinearGradient(0, base - height, 0, base);
+    body.addColorStop(0, top);
+    body.addColorStop(1, bottom);
+    const radius = Math.min(width * 0.21, height * 0.3);
+    const rows = Math.max(1, Math.round((height - 2 * radius) / (radius * 0.9)) + 1);
+    // From top to bottom, so that lower lobes stand in front of the higher ones.
+    for (let row = rows - 1; row >= 0; row--) {
+        const level = rows === 1 ? 0 : row / (rows - 1);
+        const cy = base - radius - level * (height - 2 * radius);
+        // Wide base, narrower above, with bulges on alternating sides.
+        const reach = (width / 2 - radius) * (1 - 0.5 * Math.sqrt(level));
+        const sway = row === 0 ? 0 : Math.sin(row * 2.1) * radius * 0.35;
+        const lobes = [-1, 1, -0.35, 0.35].map((side, i) => {
+            const size = radius * LOBE_HEIGHTS[(row * 2 + i) % LOBE_HEIGHTS.length];
+            return [x + width / 2 + side * reach + sway, row === 0 ? base - size : cy, size];
+        });
+        for (const [lx, ly, size] of lobes) {
+            ctx.fillStyle = body;
+            fillCircle(ctx, lx, ly, size);
+            const hx = lx - size * 0.25;
+            const hy = ly - size * 0.3;
+            const light = ctx.createRadialGradient(hx, hy, 0, hx, hy, size * 0.7);
+            light.addColorStop(0, 'rgba(255,255,255,0.3)');
+            light.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = light;
+            fillCircle(ctx, hx, hy, size * 0.7);
         }
     }
+    ctx.fillStyle = bottom;
+    ctx.fillRect(x + radius * 0.8, base - radius * 0.5, width - radius * 1.6, radius * 0.5);
+}
 
-    this.ctx.restore();
+/** The flat, spread top of a cumulonimbus. */
+function drawAnvil(ctx, cx, top, width, height) {
+    const half = width / 2;
+    const fill = ctx.createLinearGradient(0, top, 0, top + height);
+    fill.addColorStop(0, '#f2f5f9');
+    fill.addColorStop(1, '#aab4c3');
+    ctx.beginPath();
+    ctx.moveTo(cx - half, top + height * 0.15);
+    ctx.quadraticCurveTo(cx, top - height * 0.15, cx + half, top + height * 0.15);
+    ctx.quadraticCurveTo(cx + half * 0.5, top + height * 0.45, cx + half * 0.3, top + height);
+    ctx.lineTo(cx - half * 0.3, top + height);
+    ctx.quadraticCurveTo(cx - half * 0.5, top + height * 0.45, cx - half, top + height * 0.15);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+}
+
+function drawLightning(ctx, cx, top, bottom) {
+    const h = bottom - top;
+    ctx.beginPath();
+    ctx.moveTo(cx + 3, top);
+    ctx.lineTo(cx - 5, top + h * 0.55);
+    ctx.lineTo(cx, top + h * 0.55);
+    ctx.lineTo(cx - 4, bottom);
+    ctx.lineTo(cx + 7, top + h * 0.4);
+    ctx.lineTo(cx + 2, top + h * 0.4);
+    ctx.lineTo(cx + 9, top);
+    ctx.closePath();
+    ctx.fillStyle = '#ffe14d';
+    ctx.fill();
+}
+
+/** The report does not contain the tops: a cumulonimbus always reaches the upper edge, a towering cumulus less. */
+function drawTowers(ctx, x, base, width, layer, ground, lightning) {
+    const highest = base - 3;
+    for (const [start, w] of TOWERS[layer.code]) {
+        const left = x + start * width;
+        const towerWidth = w * width;
+        const cx = left + towerWidth / 2;
+        if (layer.type === 'TCU') {
+            drawTower(ctx, left, base, towerWidth * 0.8, Math.min(65, highest), '#ffffff', '#8f9bae');
+            continue;
+        }
+        const anvil = Math.min(38, highest * 0.45);
+        const room = 2 * Math.min(cx - x, x + width - cx) + 12;
+        drawTower(ctx, left, base, towerWidth, highest - anvil * 0.5, '#cdd4df', '#3f4858');
+        drawAnvil(ctx, cx, base - highest, Math.min(towerWidth * 1.75, room), anvil);
+        if (lightning)
+            drawLightning(ctx, cx, base - 6, Math.min(ground, base + 26));
+    }
+}
+
+function drawClouds(ctx, x, bottom, width, height, metar) {
+    for (let ft = 0; ft <= MAX_CLOUD_FT; ft += 1000) {
+        const y = bottom - (ft / MAX_CLOUD_FT) * height;
+        drawLine(ctx, x, y, x + width, y, '#aaa', 1);
+        drawText(ctx, String(ft), x - 6, y, 11, '#ddd', 'right');
+    }
+    const visible = metar.clouds.filter((c) => c.height === null || c.height <= MAX_CLOUD_FT);
+    const baseOf = (layer) => bottom - ((layer.height === null ? UNKNOWN_BASE_FT : layer.height) / MAX_CLOUD_FT) * height;
+    if (visible.length === 0) {
+        const label = metar.clouds.length === 0 ? 'CAVOK / NSC' : `Clouds above ${MAX_CLOUD_FT} ft`;
+        drawText(ctx, label, x + width / 2, bottom - height / 2, 14);
+        return;
+    }
+    // Towers first, so that they do not hide the other layers.
+    const lightning = metar.thunderstorm;
+    for (const type of ['CB', 'TCU']) {
+        for (const layer of visible.filter((c) => c.type === type)) {
+            drawTowers(ctx, x, baseOf(layer), width, layer, bottom, lightning);
+        }
+    }
+    for (const layer of visible) {
+        const base = baseOf(layer);
+        if (layer.type) {
+            const label = [layer.code === '///' ? '' : layer.code, layer.type, layer.height === null ? '?' : ''];
+            drawText(ctx, label.filter(Boolean).join(' '), x + width + 6, base - 9, 12, TYPE_COLORS[layer.type], 'left');
+            continue;
+        }
+        if (layer.code === 'VV') {
+            ctx.save();
+            ctx.setLineDash([5, 3]);
+            drawLine(ctx, x, base, x + width, base, '#ff4040', 2);
+            ctx.restore();
+        }
+        const style = CLOUD_STYLES[layer.code];
+        if (style) {
+            style.clouds.forEach(([start, w, h]) => drawCloud(ctx, x + start * width, base, w * width, h, style));
+        }
+        drawText(ctx, layer.code, x + width + 6, base - (layer.code === 'VV' ? 0 : 9), 12, '#fff', 'left');
+    }
 }
 
 function degToRad(deg) {
@@ -957,7 +1058,7 @@ function degToRad(deg) {
 // Map of the runways, taken over from the EFB app xMetarEFB: true positions, directions and lengths,
 // scaled to fit into a square with north up.
 const mapSize = 240; // edge length of the square
-const fontFamily = 'Roboto-Bold, Meiryobui, NotoSansSC, Malgun, Arial';
+const fontFamily = 'Roboto-Regular, Arial, sans-serif'; // Flow has no "Roboto-Bold"
 
 const RUNWAY_LABEL_SIZE = 13;
 const METERS_PER_DEGREE = 111195;
@@ -1154,7 +1255,7 @@ function layoutRunways(runways, size) {
 }
 
 function drawText(ctx, value, x, y, size, color = '#fff', align = 'center') {
-    ctx.font = `${size}px ${fontFamily}`;
+    ctx.font = `bold ${size}px ${fontFamily}`;
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
@@ -1340,7 +1441,7 @@ const flightCategoryColors = {
 
 function getFlightCategory(metar) {
     const allowedCloudCodes = ['BKN', 'OVC'];
-    const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code)) || null;
+    const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code) && cloud.height !== null) || null;
     const ceilingFt = first ? first.height : 99999;
     const visibilitySm = metar.visibility ? metar.visibility.sm : 10;
 
@@ -1363,7 +1464,7 @@ const colourStateColors = {
 // See https://en.wikipedia.org/wiki/Colour_state
 function getColourState(metar) {
     const allowedCloudCodes = ['BKN', 'OVC'];
-    const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code)) || null;
+    const first = (metar.clouds || []).find(cloud => allowedCloudCodes.includes(cloud.code) && cloud.height !== null) || null;
     const ceilingFt = first ? first.height : 99999;
     const visibilityMeter = metar.visibility ? metar.visibility.m : 10000;
     
@@ -1527,7 +1628,8 @@ function formatWind(wind) {
 }
 
 function formatCloud(layer) {
-    return layer.height == null ? layer.code : layer.code + ' ' + layer.height + ' ft';
+    return [layer.code === '///' ? '' : layer.code, layer.type, layer.height === null ? '(height unknown)' : layer.height + ' ft']
+        .filter(Boolean).join(' ');
 }
 
 // Returns the rows of the details table as [label, value]
@@ -1652,7 +1754,7 @@ function doRender() {
             const place = findFreePlace(strips, mapSize, 110, 100);
             drawWind.call(this, left + place.x, top + place.y, 0, this.metar.wind, 50);
         }
-        drawCloudDiagram.call(this, 290, 240, 170, 210, this.metar.clouds);
+        drawClouds(this.ctx, 288, 240, 150, 215, this.metar);
     }
 }
 
