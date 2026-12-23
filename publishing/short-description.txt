@@ -1,0 +1,1 @@
+METAR widget for Flow Pro: a true-to-scale runway map with wind, a cloud diagram, the METAR explained in plain text, radio frequencies, nearby airports and a HUD mode. In 17 languages.

@@ -1,0 +1,32 @@
+xMETAR FOR FLOW PRO - VERSION 2.0.0
+Changes since version 1.10
+
+NEW
+- True-to-scale map of the runways with their real position, direction and length
+- A colour for every type of runway surface
+- Realistic clouds, including towers for CB and TCU, with lightning in a thunderstorm
+- Wind arrow on the map with gusts and variable directions
+- Explanation of the METAR, its trend and the remarks of US reports in plain text
+- All types of radio frequencies
+- HUD mode with a transparent background
+- Close button
+- Buttons for °C/°F, hPa/inHg and density altitude
+- Sections for METAR, details and frequencies that fold and unfold
+- Notice which station the METAR comes from if the airport has none of its own
+- Notice when a weather preset is active, with the name of the preset
+- 17 languages, with a setting to always use English
+- Version number in the widget
+
+CHANGED
+- The widget is moved by the METAR text only, so clicks on buttons no longer move it
+- Colours and headings are easier to read, and important information is not shown by colour alone
+- The height of the widget follows its content
+- Vertical visibility counts as ceiling, and exactly 3000 ft or 5 SM count as MVFR
+
+FIXED
+- Runway lengths in the list of nearby airports were metres labelled as feet, and the filter for the minimum length was wrong
+- Wrong dew point in °F
+- Clearance delivery was shown as ATIS
+- METARs with a missing dew point or a visibility such as M1/4SM were not read completely
+- The widget sometimes stayed hidden although a METAR was loaded
+- Weather presets were not always detected
