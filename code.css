@@ -40,8 +40,22 @@
     background-color: rgba(192, 0, 0, 0.5);
 }
 
-#Ape42_xmetar_container {
+/* The text says the same as the red header, which alone would be missed by colour-blind users */
+#Ape42_xmetar .xmetar-preset-warning {
+    display: none;
+    margin-top: 3px;
+    font-weight: bold;
+}
+
+#Ape42_xmetar .no_live_weather .xmetar-preset-warning {
+    display: block;
+}
+
+#Ape42_xmetar .xmetar-report {
     flex: 1 1 0;
+}
+
+#Ape42_xmetar_container {
     font-family: monospace;
     font-size: 14px;
 }
