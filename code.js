@@ -466,8 +466,9 @@ function buildMetarSubtext(metar, airport, widgetStore) {
 
 // Returns the airport's frequencies as [type, 'frequency, frequency, ...'], each frequency once per type
 function getFrequencies(airport) {
-    const freqTypes = { 1: 'ATIS', 7: 'ATIS', 5: 'Ground', 6: 'Tower', 8: 'Approach' };
-    const typeOrder = ['ATIS', 'Ground', 'Tower', 'Approach'];
+    // Types of the simulator, see FacilityFrequencyType in the MSFS SDK; 12 is AWOS, 13 ASOS
+    const freqTypes = { 1: 'ATIS', 12: 'ATIS', 13: 'ATIS', 7: 'Clearance', 5: 'Ground', 6: 'Tower', 8: 'Approach' };
+    const typeOrder = ['ATIS', 'Clearance', 'Ground', 'Tower', 'Approach'];
     const grouped = {};
     for (const f of (airport && airport.frequencies) || []) {
         const label = freqTypes[f.type];
