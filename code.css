@@ -130,6 +130,7 @@
 
 /* A black outline keeps the white text readable in front of a bright view */
 #Ape42_metar2.hud .metar2-content,
+#Ape42_metar2.hud .metar2-flight,
 #Ape42_metar2.hud .metar2-scroll {
     font-weight: bold;
     text-shadow: 1px 0 0 black, -1px 0 0 black, 0 1px 0 black, 0 -1px 0 black,
@@ -324,11 +325,14 @@
 }
 
 #Ape42_metar2_metar_page,
-#Ape42_metar2_taf_page {
+#Ape42_metar2_taf_page,
+#Ape42_metar2_flight_page,
+#Ape42_metar2.shows_flight #Ape42_metar2_frequencies {
     display: none;
 }
 
-#Ape42_metar2_metar_page.active {
+#Ape42_metar2_metar_page.active,
+#Ape42_metar2_flight_page.active {
     display: block;
 }
 
@@ -458,12 +462,113 @@
     text-shadow: none;
 }
 
+/* Has a frame instead of a filled box, unlike "Now" */
+#Ape42_metar2 .metar2-arrival {
+    flex: 0 0 auto;
+    margin-left: 8px;
+    padding: 0 5px;
+    border: 1px solid white;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
 #Ape42_metar2 .metar2-period-kind {
     flex: 1 1 0;
     margin-left: 8px;
     color: #ffc861;
 }
 
+#Ape42_metar2 .metar2-period-kind.own-line {
+    margin: 2px 0;
+}
+
 #Ape42_metar2 .metar2-period .metar2-badge {
     text-shadow: none;
+}
+
+/* The tab with the flight plan of SimBrief */
+#Ape42_metar2 .metar2-flight {
+    padding: 6px 8px;
+}
+
+#Ape42_metar2 .metar2-flight-title {
+    font-weight: bold;
+}
+
+#Ape42_metar2 .metar2-command {
+    margin-top: 6px;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+#Ape42_metar2 .metar2-flight-warning {
+    margin-bottom: 6px;
+    padding: 5px 6px;
+    background-color: #7a1f24;
+    color: #ffd9a0;
+    font-weight: bold;
+}
+
+#Ape42_metar2 .metar2-airport {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 3px 6px;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+#Ape42_metar2 .metar2-airport .metar2-button {
+    min-width: 38px;
+    margin: 0 8px 0 0;
+}
+
+#Ape42_metar2 .metar2-station {
+    flex: 0 0 auto;
+    color: #ccc;
+}
+
+#Ape42_metar2 .metar2-airport .metar2-badge {
+    text-shadow: none;
+}
+
+#Ape42_metar2 .metar2-flight-values {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+#Ape42_metar2 .metar2-flight .metar2-label {
+    box-sizing: border-box;
+    width: 98px;
+    padding-right: 6px;
+}
+
+#Ape42_metar2 .metar2-flight-route .metar2-row {
+    width: 100%;
+}
+
+#Ape42_metar2 .metar2-attribution {
+    margin-top: 4px;
+    color: #ccc;
+    font-size: 11px;
+}
+
+#Ape42_metar2.hud .metar2-attribution,
+#Ape42_metar2.hud .metar2-station {
+    color: white;
+}
+
+#Ape42_metar2 .metar2-actions {
+    display: flex;
+    flex-direction: row;
+    margin-top: 6px;
+}
+
+#Ape42_metar2 .metar2-actions .metar2-button {
+    margin: 0 6px 0 0;
+}
+
+#Ape42_metar2.hud .metar2-flight .metar2-button {
+    background-color: rgba(64, 64, 64, 0.75);
 }

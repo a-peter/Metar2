@@ -6,8 +6,19 @@ widget takes the one nearest to the airport.
 
 All data will be visualized inside a window of Flow Pro. There are Otto commands to show, hide and toggle the window.
 
-The window has two tabs: _METAR_ shows the current weather, _TAF_ the forecast in plain language. If the airport does not have a
+The window has three tabs: _METAR_ shows the current weather, _TAF_ the forecast in plain language. If the airport does not have a
 valid TAF, the widget takes the nearest one. The airport and its frequencies are shown on both tabs.
+
+_SimBrief_ shows the latest flight plan of a [SimBrief](https://www.simbrief.com) user in short form, with buttons for the weather at
+departure, destination and alternate. Enter your Pilot ID once with `m2 id 123456` or in the settings; `m2 sb` loads the latest
+flight plan. The other tabs mark the planned runway on the map and the time of arrival in the TAF of the destination. The tab warns
+if the planned departure was more than two hours ago.
+
+All weather data comes from the simulator. The only internet service is SimBrief: the widget sends it the Pilot ID, and only if one
+was entered. The Pilot ID is stored on this computer only and can be deleted with "Change Pilot ID".
+
+This widget is not made, endorsed or supported by Navigraph. SimBrief is a registered trademark of Navigraph. The flight plans are
+Copyright © SimBrief / Navigraph.
 
 Planned or possible improvements are listed in [IDEAS.md](IDEAS.md).
 

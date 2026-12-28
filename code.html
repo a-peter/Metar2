@@ -5,6 +5,7 @@
 	<div class="metar2-header metar2-titlebar">
 		<div id="Ape42_metar2_tab_metar" class="metar2-tab">METAR</div>
 		<div id="Ape42_metar2_tab_taf" class="metar2-tab">TAF</div>
+		<div id="Ape42_metar2_tab_flight" class="metar2-tab">SimBrief</div>
 		<div class="metar2-drag" data-dragarea="metar2_widget"></div>
 		<div id="Ape42_metar2_hud" class="metar2-button">HUD</div>
 		<div id="Ape42_metar2_close" class="metar2-button">&times;</div>
@@ -58,5 +59,52 @@
 			<div id="Ape42_metar2_taf_temp_unit" class="metar2-button"></div>
 		</div>
 		<div class="metar2-scroll"></div>
+	</div>
+	<div id="Ape42_metar2_flight_page">
+		<div class="metar2-header metar2-weather">
+			<div class="metar2-report" data-dragarea="metar2_widget">
+				<div class="metar2-flight-title"></div>
+				<div class="metar2-notice"></div>
+				<div class="metar2-preset-warning"></div>
+			</div>
+		</div>
+		<div class="metar2-flight">
+			<div class="metar2-pilot-id">
+				<div class="metar2-pilot-id-text"></div>
+				<div class="metar2-command">Otto: m2 id 123456</div>
+			</div>
+			<div class="metar2-plan">
+				<div class="metar2-flight-warning"></div>
+				<div id="Ape42_metar2_origin" class="metar2-airport">
+					<div class="metar2-label"></div>
+					<div class="metar2-button"></div>
+					<div class="metar2-value"></div>
+					<div class="metar2-station"></div>
+					<div class="metar2-badge"></div>
+				</div>
+				<div id="Ape42_metar2_destination" class="metar2-airport">
+					<div class="metar2-label"></div>
+					<div class="metar2-button"></div>
+					<div class="metar2-value"></div>
+					<div class="metar2-station"></div>
+					<div class="metar2-badge"></div>
+				</div>
+				<div id="Ape42_metar2_alternate" class="metar2-airport">
+					<div class="metar2-label"></div>
+					<div class="metar2-button"></div>
+					<div class="metar2-value"></div>
+					<div class="metar2-station"></div>
+					<div class="metar2-badge"></div>
+				</div>
+				<div class="metar2-flight-values"></div>
+				<div class="metar2-flight-route"></div>
+				<div class="metar2-attribution"></div>
+			</div>
+			<div class="metar2-actions">
+				<div id="Ape42_metar2_load_plan" class="metar2-button"></div>
+				<div id="Ape42_metar2_change_pilot_id" class="metar2-button"></div>
+				<div id="Ape42_metar2_delete_pilot_id" class="metar2-button"></div>
+			</div>
+		</div>
 	</div>
 </div>

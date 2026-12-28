@@ -3,6 +3,7 @@ const VERSION = '2.0.1';
 // Author: Ape42
 // Description: Metar2 widget for Flow Pro - displays METAR information for a given ICAO code including wind and cloud diagram.
 // Usage: Type "metar2 &lt;ICAO&gt;" in Flow Pro search to get METAR information for the given ICAO code.
+//        Type "metar2 id <Pilot ID>" once and "metar2 sb" to load the latest SimBrief flight plan.
 //        Type "metar2 -" to clear the widget display.
 // Note: Copies the METAR string to clipboard when executed.
 // Note: METAR parsing adapted from https://github.com/fboes/metar-parser Copyright (c) 2019 Frank Boës
@@ -22,6 +23,14 @@ this.metar_string = null;
 this.mode = metar_mode.airport;
 this.taf = null;
 this.taf_request = 0;
+this.flight = null; // the flight plan stays the same until the user loads another one
+this.flight_request = 0;
+this.flight_loading = false;
+this.flight_notice = null;
+this.flight_weather_request = 0;
+this.flight_weather_time = 0; // when the flight categories were determined
+this.entering_pilot_id = false;
+this.weather_tab = 'metar'; // where the weather of an airport of the flight plan is shown
 
 // Wheel data
 this.icao = null;
@@ -37,6 +46,7 @@ this.metar_el = null;
 this.details_el = null;
 this.frequencies_el = null;
 this.taf_el = null;
+this.flight_el = null;
 
 // Persistent storage for widget settings
 this.widgetStore = {
@@ -54,7 +64,8 @@ this.widgetStore = {
     detailsOpen: true,
     frequenciesOpen: false,
     hud: false,
-    tab: 'metar', // or 'taf'
+    tab: 'metar', // or 'taf' or 'flight'
+    pilotId: '', // SimBrief's number of the user
     english: false,
 };
 this.$api.datastore.import(this.widgetStore);
@@ -66,10 +77,18 @@ const TEXTS = {
     en: {
         'button.densityAltitudeOn': 'DA on',
         'button.densityAltitudeOff': 'DA off',
+        'button.loadPlan': 'Load flight plan',
+        'button.changePilotId': 'Change Pilot ID',
+        'button.deletePilotId': 'Delete',
         'status.noAirport': 'No airport found for ICAO code {ident}.',
         'status.otherStation': 'No METAR for {ident}, using {station}.',
         'status.positionStation': 'METAR for current position, using {station}.',
         'status.noNearby': 'No nearby airports with runways of at least {length} ft.',
+        'status.loadingPlan': 'Loading flight plan ...',
+        'status.invalidPilotId': 'The Pilot ID consists of digits only.',
+        'status.unknownPilotId': 'SimBrief does not know this Pilot ID.',
+        'status.noFlightPlan': 'No flight plan found at SimBrief.',
+        'status.noConnection': 'SimBrief cannot be reached.',
         'status.loadingTaf': 'Loading TAF ...',
         'status.noTaf': 'No valid TAF available.',
         'status.otherTafStation': 'No valid TAF for {ident}, using {station}.',
@@ -81,6 +100,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequencies',
         'heading.details': 'Details',
         'details.none': 'No weather or clouds reported',
+        'flight.enterPilotId': 'Enter your SimBrief Pilot ID once. You find it on simbrief.com in the account settings.',
         'label.observed': 'Observed',
         'label.wind': 'Wind',
         'label.visibility': 'Visibility',
@@ -96,12 +116,25 @@ const TEXTS = {
         'label.tempMax': 'Max. temp.',
         'label.tempMin': 'Min. temp.',
         'label.windShear': 'Wind shear',
+        'label.origin': 'Departure',
+        'label.destination': 'Destination',
+        'label.alternate': 'Alternate',
+        'label.flight': 'Flight',
+        'label.aircraft': 'Aircraft',
+        'label.distance': 'Distance',
+        'label.flightTime': 'Flight time',
+        'label.cruise': 'Cruise alt.',
+        'label.blockFuel': 'Block fuel',
+        'label.created': 'Created',
+        'label.route': 'Route',
+        'label.plannedRunway': 'Planned runway',
         'value.observed': '{time} (day {day})',
         'value.windShear': '{wind} at {height} ft',
         'taf.today': 'Today (day {day}, UTC)',
         'taf.tomorrow': 'Tomorrow (day {day}, UTC)',
         'taf.day': 'Day {day} (UTC)',
         'taf.now': 'Now',
+        'taf.arrival': 'Arrival {time}',
         'taf.changing': 'gradually until {time}',
         'taf.temporary': 'temporarily',
         'taf.probability': '{probability} % probability',
@@ -324,6 +357,7 @@ const TEXTS = {
         'widget.noMetar': 'No METAR loaded',
         'warning.preset': 'Preset "{name}" is active, the METAR shows real weather.',
         'warning.presetTaf': 'Preset "{name}" is active, the TAF forecasts real weather.',
+        'warning.oldPlan': 'Planned departure was {departure}. Runways, weather and alternate may be outdated. Please update the flight in SimBrief.',
         'widget.inAir': 'In Air',
         'search.icao': 'Enter ICAO code to get METAR information',
         'search.position': 'Get METAR close to current aircraft position',
@@ -374,10 +408,18 @@ const TEXTS = {
     de: {
         'button.densityAltitudeOn': 'DA ein',
         'button.densityAltitudeOff': 'DA aus',
+        'button.loadPlan': 'Flugplan laden',
+        'button.changePilotId': 'Pilot ID ändern',
+        'button.deletePilotId': 'Löschen',
         'status.noAirport': 'Kein Flughafen mit dem ICAO-Code {ident} gefunden.',
         'status.otherStation': 'Kein METAR für {ident}, verwende {station}.',
         'status.positionStation': 'METAR für die aktuelle Position, verwende {station}.',
         'status.noNearby': 'Keine Flughäfen in der Umgebung mit Pisten ab {length} ft.',
+        'status.loadingPlan': 'Flugplan wird geladen ...',
+        'status.invalidPilotId': 'Die Pilot ID besteht nur aus Ziffern.',
+        'status.unknownPilotId': 'SimBrief kennt diese Pilot ID nicht.',
+        'status.noFlightPlan': 'Kein Flugplan bei SimBrief gefunden.',
+        'status.noConnection': 'SimBrief ist nicht erreichbar.',
         'status.loadingTaf': 'TAF wird geladen ...',
         'status.noTaf': 'Kein gültiger TAF verfügbar.',
         'status.otherTafStation': 'Kein gültiger TAF für {ident}, verwende {station}.',
@@ -389,6 +431,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequenzen',
         'heading.details': 'Details',
         'details.none': 'Kein Wetter und keine Wolken gemeldet',
+        'flight.enterPilotId': 'Bitte einmalig Deine SimBrief Pilot ID eingeben. Du findest sie auf simbrief.com in den Kontoeinstellungen.',
         'label.observed': 'Beobachtet',
         'label.wind': 'Wind',
         'label.visibility': 'Sicht',
@@ -404,12 +447,25 @@ const TEXTS = {
         'label.tempMax': 'Höchsttemp.',
         'label.tempMin': 'Tiefsttemp.',
         'label.windShear': 'Windscherung',
+        'label.origin': 'Start',
+        'label.destination': 'Ziel',
+        'label.alternate': 'Alternate',
+        'label.flight': 'Flug',
+        'label.aircraft': 'Flugzeug',
+        'label.distance': 'Strecke',
+        'label.flightTime': 'Flugzeit',
+        'label.cruise': 'Reisehöhe',
+        'label.blockFuel': 'Block Fuel',
+        'label.created': 'Erstellt',
+        'label.route': 'Route',
+        'label.plannedRunway': 'Geplante Piste',
         'value.observed': '{time} (am {day}.)',
         'value.windShear': '{wind} in {height} ft',
         'taf.today': 'Heute (Tag {day}, UTC)',
         'taf.tomorrow': 'Morgen (Tag {day}, UTC)',
         'taf.day': 'Tag {day} (UTC)',
         'taf.now': 'Jetzt',
+        'taf.arrival': 'Ankunft {time}',
         'taf.changing': 'allmählich bis {time}',
         'taf.temporary': 'zeitweise',
         'taf.probability': '{probability} % Wahrscheinlichkeit',
@@ -632,6 +688,7 @@ const TEXTS = {
         'widget.noMetar': 'Kein METAR geladen',
         'warning.preset': 'Preset „{name}“ aktiv, METAR zeigt echtes Wetter.',
         'warning.presetTaf': 'Preset „{name}“ aktiv, TAF sagt echtes Wetter voraus.',
+        'warning.oldPlan': 'Geplanter Abflug war {departure}. Pisten, Wetter und Alternate können veraltet sein. Bitte den Flug in SimBrief aktualisieren.',
         'widget.inAir': 'In der Luft',
         'search.icao': 'ICAO-Code eingeben, um das METAR abzurufen',
         'search.position': 'METAR nahe der aktuellen Flugzeugposition abrufen',
@@ -682,10 +739,18 @@ const TEXTS = {
     es: {
         'button.densityAltitudeOn': 'DA sí',
         'button.densityAltitudeOff': 'DA no',
+        'button.loadPlan': 'Cargar plan de vuelo',
+        'button.changePilotId': 'Cambiar Pilot ID',
+        'button.deletePilotId': 'Eliminar',
         'status.noAirport': 'No se encontró ningún aeropuerto con el código OACI {ident}.',
         'status.otherStation': 'No hay METAR para {ident}, se usa {station}.',
         'status.positionStation': 'METAR de la posición actual, se usa {station}.',
         'status.noNearby': 'No hay aeropuertos cercanos con pistas de al menos {length} ft.',
+        'status.loadingPlan': 'Cargando plan de vuelo ...',
+        'status.invalidPilotId': 'El Pilot ID solo contiene cifras.',
+        'status.unknownPilotId': 'SimBrief no conoce este Pilot ID.',
+        'status.noFlightPlan': 'No se encontró ningún plan de vuelo en SimBrief.',
+        'status.noConnection': 'No se puede acceder a SimBrief.',
         'status.loadingTaf': 'Cargando TAF ...',
         'status.noTaf': 'No hay ningún TAF válido disponible.',
         'status.otherTafStation': 'No hay TAF válido para {ident}, se usa {station}.',
@@ -697,6 +762,7 @@ const TEXTS = {
         'heading.frequencies': 'Frecuencias',
         'heading.details': 'Detalles',
         'details.none': 'Sin fenómenos ni nubes notificados',
+        'flight.enterPilotId': 'Introduce una vez tu Pilot ID de SimBrief. Lo encontrarás en simbrief.com, en los ajustes de la cuenta.',
         'label.observed': 'Observado',
         'label.wind': 'Viento',
         'label.visibility': 'Visibilidad',
@@ -712,12 +778,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. máx.',
         'label.tempMin': 'Temp. mín.',
         'label.windShear': 'Cizalladura',
+        'label.origin': 'Salida',
+        'label.destination': 'Destino',
+        'label.alternate': 'Alternativo',
+        'label.flight': 'Vuelo',
+        'label.aircraft': 'Avión',
+        'label.distance': 'Distancia',
+        'label.flightTime': 'Tiempo de vuelo',
+        'label.cruise': 'Alt. crucero',
+        'label.blockFuel': 'Comb. bloque',
+        'label.created': 'Creado',
+        'label.route': 'Ruta',
+        'label.plannedRunway': 'Pista prevista',
         'value.observed': '{time} (día {day})',
         'value.windShear': '{wind} a {height} ft',
         'taf.today': 'Hoy (día {day}, UTC)',
         'taf.tomorrow': 'Mañana (día {day}, UTC)',
         'taf.day': 'Día {day} (UTC)',
         'taf.now': 'Ahora',
+        'taf.arrival': 'Llegada {time}',
         'taf.changing': 'gradualmente hasta las {time}',
         'taf.temporary': 'temporalmente',
         'taf.probability': 'probabilidad del {probability} %',
@@ -940,6 +1019,7 @@ const TEXTS = {
         'widget.noMetar': 'Ningún METAR cargado',
         'warning.preset': 'Preajuste «{name}» activo, el METAR muestra el tiempo real.',
         'warning.presetTaf': 'Preajuste «{name}» activo, el TAF pronostica el tiempo real.',
+        'warning.oldPlan': 'La salida prevista era {departure}. Las pistas, el tiempo y el alternativo pueden estar desactualizados. Actualiza el vuelo en SimBrief.',
         'widget.inAir': 'En vuelo',
         'search.icao': 'Introduzca un código OACI para obtener el METAR',
         'search.position': 'Obtener el METAR cercano a la posición actual del avión',
@@ -990,10 +1070,18 @@ const TEXTS = {
     fi: {
         'button.densityAltitudeOn': 'DA on',
         'button.densityAltitudeOff': 'DA ei',
+        'button.loadPlan': 'Lataa lentosuunnitelma',
+        'button.changePilotId': 'Vaihda Pilot ID',
+        'button.deletePilotId': 'Poista',
         'status.noAirport': 'ICAO-koodilla {ident} ei löytynyt lentoasemaa.',
         'status.otherStation': 'Ei METARia: {ident}, käytetään: {station}.',
         'status.positionStation': 'Nykyisen sijainnin METAR, käytetään: {station}.',
         'status.noNearby': 'Lähistöllä ei ole lentoasemia, joiden kiitotie on vähintään {length} ft.',
+        'status.loadingPlan': 'Ladataan lentosuunnitelmaa ...',
+        'status.invalidPilotId': 'Pilot ID sisältää vain numeroita.',
+        'status.unknownPilotId': 'SimBrief ei tunne tätä Pilot ID:tä.',
+        'status.noFlightPlan': 'SimBriefistä ei löytynyt lentosuunnitelmaa.',
+        'status.noConnection': 'SimBriefiin ei saada yhteyttä.',
         'status.loadingTaf': 'Ladataan TAF-ennustetta ...',
         'status.noTaf': 'Voimassa olevaa TAF-ennustetta ei ole saatavilla.',
         'status.otherTafStation': 'Ei voimassa olevaa TAF-ennustetta: {ident}, käytetään {station}.',
@@ -1005,6 +1093,7 @@ const TEXTS = {
         'heading.frequencies': 'Taajuudet',
         'heading.details': 'Tiedot',
         'details.none': 'Ei ilmoitettua säätä eikä pilviä',
+        'flight.enterPilotId': 'Anna SimBrief Pilot ID kerran. Löydät sen osoitteesta simbrief.com tilin asetuksista.',
         'label.observed': 'Havaittu',
         'label.wind': 'Tuuli',
         'label.visibility': 'Näkyvyys',
@@ -1020,12 +1109,25 @@ const TEXTS = {
         'label.tempMax': 'Ylin lämpö',
         'label.tempMin': 'Alin lämpö',
         'label.windShear': 'Tuuliväänne',
+        'label.origin': 'Lähtö',
+        'label.destination': 'Määränpää',
+        'label.alternate': 'Varakenttä',
+        'label.flight': 'Lento',
+        'label.aircraft': 'Lentokone',
+        'label.distance': 'Matka',
+        'label.flightTime': 'Lentoaika',
+        'label.cruise': 'Matkakorkeus',
+        'label.blockFuel': 'Block-polttoaine',
+        'label.created': 'Luotu',
+        'label.route': 'Reitti',
+        'label.plannedRunway': 'Suunniteltu kiitotie',
         'value.observed': '{time} (päivä {day})',
         'value.windShear': '{wind}, korkeus {height} ft',
         'taf.today': 'Tänään (päivä {day}, UTC)',
         'taf.tomorrow': 'Huomenna (päivä {day}, UTC)',
         'taf.day': 'Päivä {day} (UTC)',
         'taf.now': 'Nyt',
+        'taf.arrival': 'Saapuminen {time}',
         'taf.changing': 'vähitellen, {time} mennessä',
         'taf.temporary': 'ajoittain',
         'taf.probability': 'todennäköisyys {probability} %',
@@ -1248,6 +1350,7 @@ const TEXTS = {
         'widget.noMetar': 'METARia ei ole ladattu',
         'warning.preset': 'Esiasetus ”{name}” käytössä, METAR näyttää todellisen sään.',
         'warning.presetTaf': 'Esiasetus ”{name}” käytössä, TAF ennustaa todellista säätä.',
+        'warning.oldPlan': 'Suunniteltu lähtö oli {departure}. Kiitotiet, sää ja varakenttä voivat olla vanhentuneita. Päivitä lento SimBriefissä.',
         'widget.inAir': 'Ilmassa',
         'search.icao': 'Hae METAR antamalla ICAO-koodi',
         'search.position': 'Hae METAR koneen nykyisen sijainnin läheltä',
@@ -1298,10 +1401,18 @@ const TEXTS = {
     fr: {
         'button.densityAltitudeOn': 'DA oui',
         'button.densityAltitudeOff': 'DA non',
+        'button.loadPlan': 'Charger le plan de vol',
+        'button.changePilotId': 'Changer le Pilot ID',
+        'button.deletePilotId': 'Supprimer',
         'status.noAirport': 'Aucun aéroport trouvé pour le code OACI {ident}.',
         'status.otherStation': 'Pas de METAR pour {ident}, utilisation de {station}.',
         'status.positionStation': 'METAR pour la position actuelle, utilisation de {station}.',
         'status.noNearby': 'Aucun aéroport à proximité avec des pistes d\'au moins {length} ft.',
+        'status.loadingPlan': 'Chargement du plan de vol ...',
+        'status.invalidPilotId': 'Le Pilot ID ne contient que des chiffres.',
+        'status.unknownPilotId': 'SimBrief ne connaît pas ce Pilot ID.',
+        'status.noFlightPlan': 'Aucun plan de vol trouvé sur SimBrief.',
+        'status.noConnection': 'SimBrief est injoignable.',
         'status.loadingTaf': 'Chargement du TAF ...',
         'status.noTaf': 'Aucun TAF valide disponible.',
         'status.otherTafStation': 'Pas de TAF valide pour {ident}, utilisation de {station}.',
@@ -1313,6 +1424,7 @@ const TEXTS = {
         'heading.frequencies': 'Fréquences',
         'heading.details': 'Détails',
         'details.none': 'Ni phénomène météo ni nuages signalés',
+        'flight.enterPilotId': 'Saisissez une fois votre Pilot ID SimBrief. Vous le trouverez sur simbrief.com dans les paramètres du compte.',
         'label.observed': 'Observé',
         'label.wind': 'Vent',
         'label.visibility': 'Visibilité',
@@ -1328,12 +1440,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. max.',
         'label.tempMin': 'Temp. min.',
         'label.windShear': 'Cisaillement',
+        'label.origin': 'Départ',
+        'label.destination': 'Destination',
+        'label.alternate': 'Dégagement',
+        'label.flight': 'Vol',
+        'label.aircraft': 'Avion',
+        'label.distance': 'Distance',
+        'label.flightTime': 'Temps de vol',
+        'label.cruise': 'Alt. croisière',
+        'label.blockFuel': 'Carburant bloc',
+        'label.created': 'Créé',
+        'label.route': 'Route',
+        'label.plannedRunway': 'Piste prévue',
         'value.observed': '{time} (le {day})',
         'value.windShear': '{wind} à {height} ft',
         'taf.today': 'Aujourd’hui (jour {day}, UTC)',
         'taf.tomorrow': 'Demain (jour {day}, UTC)',
         'taf.day': 'Jour {day} (UTC)',
         'taf.now': 'Maintenant',
+        'taf.arrival': 'Arrivée {time}',
         'taf.changing': 'progressivement jusqu’à {time}',
         'taf.temporary': 'temporairement',
         'taf.probability': 'probabilité de {probability} %',
@@ -1556,6 +1681,7 @@ const TEXTS = {
         'widget.noMetar': 'Aucun METAR chargé',
         'warning.preset': 'Préréglage « {name} » actif, le METAR indique la météo réelle.',
         'warning.presetTaf': 'Préréglage « {name} » actif, le TAF prévoit la météo réelle.',
+        'warning.oldPlan': 'Le départ était prévu le {departure}. Les pistes, la météo et le dégagement peuvent être périmés. Veuillez actualiser le vol dans SimBrief.',
         'widget.inAir': 'En vol',
         'search.icao': 'Saisir un code OACI pour obtenir le METAR',
         'search.position': 'Obtenir le METAR proche de la position actuelle de l\'avion',
@@ -1606,10 +1732,18 @@ const TEXTS = {
     it: {
         'button.densityAltitudeOn': 'DA sì',
         'button.densityAltitudeOff': 'DA no',
+        'button.loadPlan': 'Carica piano di volo',
+        'button.changePilotId': 'Cambia Pilot ID',
+        'button.deletePilotId': 'Elimina',
         'status.noAirport': 'Nessun aeroporto trovato per il codice ICAO {ident}.',
         'status.otherStation': 'Nessun METAR per {ident}, si usa {station}.',
         'status.positionStation': 'METAR per la posizione attuale, si usa {station}.',
         'status.noNearby': 'Nessun aeroporto nei dintorni con piste di almeno {length} ft.',
+        'status.loadingPlan': 'Caricamento piano di volo ...',
+        'status.invalidPilotId': 'Il Pilot ID contiene solo cifre.',
+        'status.unknownPilotId': 'SimBrief non conosce questo Pilot ID.',
+        'status.noFlightPlan': 'Nessun piano di volo trovato su SimBrief.',
+        'status.noConnection': 'SimBrief non è raggiungibile.',
         'status.loadingTaf': 'Caricamento TAF ...',
         'status.noTaf': 'Nessun TAF valido disponibile.',
         'status.otherTafStation': 'Nessun TAF valido per {ident}, uso {station}.',
@@ -1621,6 +1755,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequenze',
         'heading.details': 'Dettagli',
         'details.none': 'Nessun fenomeno e nessuna nube segnalati',
+        'flight.enterPilotId': 'Inserisci una volta il tuo Pilot ID di SimBrief. Lo trovi su simbrief.com nelle impostazioni dell’account.',
         'label.observed': 'Osservato',
         'label.wind': 'Vento',
         'label.visibility': 'Visibilità',
@@ -1636,12 +1771,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. max',
         'label.tempMin': 'Temp. min',
         'label.windShear': 'Wind shear',
+        'label.origin': 'Partenza',
+        'label.destination': 'Destinazione',
+        'label.alternate': 'Alternato',
+        'label.flight': 'Volo',
+        'label.aircraft': 'Aereo',
+        'label.distance': 'Distanza',
+        'label.flightTime': 'Tempo di volo',
+        'label.cruise': 'Quota crociera',
+        'label.blockFuel': 'Carb. blocco',
+        'label.created': 'Creato',
+        'label.route': 'Rotta',
+        'label.plannedRunway': 'Pista prevista',
         'value.observed': '{time} (giorno {day})',
         'value.windShear': '{wind} a {height} ft',
         'taf.today': 'Oggi (giorno {day}, UTC)',
         'taf.tomorrow': 'Domani (giorno {day}, UTC)',
         'taf.day': 'Giorno {day} (UTC)',
         'taf.now': 'Ora',
+        'taf.arrival': 'Arrivo {time}',
         'taf.changing': 'gradualmente entro le {time}',
         'taf.temporary': 'temporaneamente',
         'taf.probability': 'probabilità {probability} %',
@@ -1864,6 +2012,7 @@ const TEXTS = {
         'widget.noMetar': 'Nessun METAR caricato',
         'warning.preset': 'Preset "{name}" attivo, il METAR indica il meteo reale.',
         'warning.presetTaf': 'Preset "{name}" attivo, il TAF prevede il meteo reale.',
+        'warning.oldPlan': 'La partenza prevista era {departure}. Piste, meteo e alternato potrebbero non essere aggiornati. Aggiorna il volo in SimBrief.',
         'widget.inAir': 'In volo',
         'search.icao': 'Inserire un codice ICAO per ottenere il METAR',
         'search.position': 'Ottenere il METAR vicino alla posizione attuale dell\'aereo',
@@ -1914,10 +2063,18 @@ const TEXTS = {
     ja: {
         'button.densityAltitudeOn': 'DA オン',
         'button.densityAltitudeOff': 'DA オフ',
+        'button.loadPlan': '飛行計画を読み込む',
+        'button.changePilotId': 'Pilot IDを変更',
+        'button.deletePilotId': '削除',
         'status.noAirport': 'ICAOコード {ident} の空港が見つかりません。',
         'status.otherStation': '{ident} のMETARがないため、{station} を使用します。',
         'status.positionStation': '現在地のMETAR、{station} を使用します。',
         'status.noNearby': '{length} ft以上の滑走路がある空港は周辺にありません。',
+        'status.loadingPlan': '飛行計画を読み込み中 ...',
+        'status.invalidPilotId': 'Pilot IDは数字のみです。',
+        'status.unknownPilotId': 'SimBriefにこのPilot IDはありません。',
+        'status.noFlightPlan': 'SimBriefに飛行計画が見つかりません。',
+        'status.noConnection': 'SimBriefに接続できません。',
         'status.loadingTaf': 'TAFを読み込み中 ...',
         'status.noTaf': '有効なTAFがありません。',
         'status.otherTafStation': '{ident}の有効なTAFがないため、{station}を使用します。',
@@ -1929,6 +2086,7 @@ const TEXTS = {
         'heading.frequencies': '周波数',
         'heading.details': '詳細',
         'details.none': '天気現象と雲の報告なし',
+        'flight.enterPilotId': 'SimBriefのPilot IDを一度だけ入力してください。simbrief.comのアカウント設定で確認できます。',
         'label.observed': '観測',
         'label.wind': '風',
         'label.visibility': '視程',
@@ -1944,12 +2102,25 @@ const TEXTS = {
         'label.tempMax': '最高気温',
         'label.tempMin': '最低気温',
         'label.windShear': 'ウインドシア',
+        'label.origin': '出発地',
+        'label.destination': '目的地',
+        'label.alternate': '代替空港',
+        'label.flight': '便名',
+        'label.aircraft': '機体',
+        'label.distance': '距離',
+        'label.flightTime': '飛行時間',
+        'label.cruise': '巡航高度',
+        'label.blockFuel': 'ブロック燃料',
+        'label.created': '作成日時',
+        'label.route': '経路',
+        'label.plannedRunway': '予定滑走路',
         'value.observed': '{time} ({day}日)',
         'value.windShear': '高度{height} ftで{wind}',
         'taf.today': '今日({day}日、UTC)',
         'taf.tomorrow': '明日({day}日、UTC)',
         'taf.day': '{day}日(UTC)',
         'taf.now': '現在',
+        'taf.arrival': '到着 {time}',
         'taf.changing': '{time}までに徐々に変化',
         'taf.temporary': '一時的',
         'taf.probability': '確率{probability} %',
@@ -2172,6 +2343,7 @@ const TEXTS = {
         'widget.noMetar': 'METARが読み込まれていません',
         'warning.preset': 'プリセット「{name}」が有効です。METARは実際の天気を示します。',
         'warning.presetTaf': 'プリセット「{name}」が有効です。TAFは実際の天気を予報します。',
+        'warning.oldPlan': '出発予定は{departure}でした。滑走路、気象、代替空港が古い可能性があります。SimBriefでフライトを更新してください。',
         'widget.inAir': '飛行中',
         'search.icao': 'ICAOコードを入力してMETARを取得',
         'search.position': '航空機の現在地に近いMETARを取得',
@@ -2222,10 +2394,18 @@ const TEXTS = {
     ko: {
         'button.densityAltitudeOn': 'DA 켬',
         'button.densityAltitudeOff': 'DA 끔',
+        'button.loadPlan': '비행 계획 불러오기',
+        'button.changePilotId': 'Pilot ID 변경',
+        'button.deletePilotId': '삭제',
         'status.noAirport': 'ICAO 코드 {ident}에 해당하는 공항이 없습니다.',
         'status.otherStation': '{ident}의 METAR가 없어 {station} 사용.',
         'status.positionStation': '현재 위치의 METAR, {station} 사용.',
         'status.noNearby': '주변에 {length} ft 이상의 활주로가 있는 공항이 없습니다.',
+        'status.loadingPlan': '비행 계획 불러오는 중 ...',
+        'status.invalidPilotId': 'Pilot ID는 숫자로만 되어 있습니다.',
+        'status.unknownPilotId': 'SimBrief에 없는 Pilot ID입니다.',
+        'status.noFlightPlan': 'SimBrief에서 비행 계획을 찾을 수 없습니다.',
+        'status.noConnection': 'SimBrief에 연결할 수 없습니다.',
         'status.loadingTaf': 'TAF 불러오는 중 ...',
         'status.noTaf': '유효한 TAF가 없습니다.',
         'status.otherTafStation': '{ident}의 유효한 TAF가 없어 {station}을(를) 사용합니다.',
@@ -2237,6 +2417,7 @@ const TEXTS = {
         'heading.frequencies': '주파수',
         'heading.details': '세부 정보',
         'details.none': '보고된 날씨 현상과 구름 없음',
+        'flight.enterPilotId': 'SimBrief Pilot ID를 한 번만 입력하세요. simbrief.com의 계정 설정에서 확인할 수 있습니다.',
         'label.observed': '관측',
         'label.wind': '바람',
         'label.visibility': '시정',
@@ -2252,12 +2433,25 @@ const TEXTS = {
         'label.tempMax': '최고 기온',
         'label.tempMin': '최저 기온',
         'label.windShear': '윈드시어',
+        'label.origin': '출발지',
+        'label.destination': '목적지',
+        'label.alternate': '교체 공항',
+        'label.flight': '항공편',
+        'label.aircraft': '항공기',
+        'label.distance': '거리',
+        'label.flightTime': '비행 시간',
+        'label.cruise': '순항 고도',
+        'label.blockFuel': '블록 연료',
+        'label.created': '작성 시각',
+        'label.route': '항로',
+        'label.plannedRunway': '예정 활주로',
         'value.observed': '{time} ({day}일)',
         'value.windShear': '{height} ft에서 {wind}',
         'taf.today': '오늘 ({day}일, UTC)',
         'taf.tomorrow': '내일 ({day}일, UTC)',
         'taf.day': '{day}일 (UTC)',
         'taf.now': '현재',
+        'taf.arrival': '도착 {time}',
         'taf.changing': '{time}까지 점차 변화',
         'taf.temporary': '일시적',
         'taf.probability': '확률 {probability} %',
@@ -2480,6 +2674,7 @@ const TEXTS = {
         'widget.noMetar': '불러온 METAR 없음',
         'warning.preset': '날씨 프리셋 "{name}" 사용 중, METAR는 실제 날씨를 나타냅니다.',
         'warning.presetTaf': '날씨 프리셋 "{name}" 사용 중, TAF는 실제 날씨를 예보합니다.',
+        'warning.oldPlan': '출발 예정 시각은 {departure}였습니다. 활주로, 날씨, 교체 공항 정보가 오래되었을 수 있습니다. SimBrief에서 비행을 업데이트하세요.',
         'widget.inAir': '비행 중',
         'search.icao': 'ICAO 코드를 입력하여 METAR 가져오기',
         'search.position': '항공기의 현재 위치와 가까운 METAR 가져오기',
@@ -2530,10 +2725,18 @@ const TEXTS = {
     nb: {
         'button.densityAltitudeOn': 'DA på',
         'button.densityAltitudeOff': 'DA av',
+        'button.loadPlan': 'Last inn flyplan',
+        'button.changePilotId': 'Endre Pilot ID',
+        'button.deletePilotId': 'Slett',
         'status.noAirport': 'Fant ingen flyplass med ICAO-koden {ident}.',
         'status.otherStation': 'Ingen METAR for {ident}, bruker {station}.',
         'status.positionStation': 'METAR for gjeldende posisjon, bruker {station}.',
         'status.noNearby': 'Ingen flyplasser i nærheten med baner på minst {length} ft.',
+        'status.loadingPlan': 'Laster flyplan ...',
+        'status.invalidPilotId': 'Pilot ID består bare av sifre.',
+        'status.unknownPilotId': 'SimBrief kjenner ikke denne Pilot ID-en.',
+        'status.noFlightPlan': 'Fant ingen flyplan hos SimBrief.',
+        'status.noConnection': 'Får ikke kontakt med SimBrief.',
         'status.loadingTaf': 'Laster TAF ...',
         'status.noTaf': 'Ingen gyldig TAF tilgjengelig.',
         'status.otherTafStation': 'Ingen gyldig TAF for {ident}, bruker {station}.',
@@ -2545,6 +2748,7 @@ const TEXTS = {
         'heading.frequencies': 'Frekvenser',
         'heading.details': 'Detaljer',
         'details.none': 'Ingen værfenomener eller skyer rapportert',
+        'flight.enterPilotId': 'Skriv inn din SimBrief Pilot ID én gang. Du finner den på simbrief.com under kontoinnstillingene.',
         'label.observed': 'Observert',
         'label.wind': 'Vind',
         'label.visibility': 'Sikt',
@@ -2560,12 +2764,25 @@ const TEXTS = {
         'label.tempMax': 'Maks. temp.',
         'label.tempMin': 'Min. temp.',
         'label.windShear': 'Vindskjær',
+        'label.origin': 'Avgang',
+        'label.destination': 'Destinasjon',
+        'label.alternate': 'Alternativ',
+        'label.flight': 'Flyging',
+        'label.aircraft': 'Fly',
+        'label.distance': 'Distanse',
+        'label.flightTime': 'Flytid',
+        'label.cruise': 'Marsjhøyde',
+        'label.blockFuel': 'Blokkdrivstoff',
+        'label.created': 'Opprettet',
+        'label.route': 'Rute',
+        'label.plannedRunway': 'Planlagt bane',
         'value.observed': '{time} (dag {day})',
         'value.windShear': '{wind} i {height} ft',
         'taf.today': 'I dag (dag {day}, UTC)',
         'taf.tomorrow': 'I morgen (dag {day}, UTC)',
         'taf.day': 'Dag {day} (UTC)',
         'taf.now': 'Nå',
+        'taf.arrival': 'Ankomst {time}',
         'taf.changing': 'gradvis innen {time}',
         'taf.temporary': 'tidvis',
         'taf.probability': '{probability} % sannsynlighet',
@@ -2788,6 +3005,7 @@ const TEXTS = {
         'widget.noMetar': 'Ingen METAR lastet',
         'warning.preset': 'Forhåndsinnstillingen «{name}» er aktiv, METAR viser virkelig vær.',
         'warning.presetTaf': 'Forhåndsinnstillingen «{name}» er aktiv, TAF varsler virkelig vær.',
+        'warning.oldPlan': 'Planlagt avgang var {departure}. Rullebaner, vær og alternativ kan være utdatert. Oppdater flygingen i SimBrief.',
         'widget.inAir': 'I luften',
         'search.icao': 'Skriv inn en ICAO-kode for å hente METAR',
         'search.position': 'Hent METAR nær flyets gjeldende posisjon',
@@ -2838,10 +3056,18 @@ const TEXTS = {
     nl: {
         'button.densityAltitudeOn': 'DA aan',
         'button.densityAltitudeOff': 'DA uit',
+        'button.loadPlan': 'Vliegplan laden',
+        'button.changePilotId': 'Pilot ID wijzigen',
+        'button.deletePilotId': 'Verwijderen',
         'status.noAirport': 'Geen vliegveld gevonden met ICAO-code {ident}.',
         'status.otherStation': 'Geen METAR voor {ident}, {station} wordt gebruikt.',
         'status.positionStation': 'METAR voor de huidige positie, {station} wordt gebruikt.',
         'status.noNearby': 'Geen vliegvelden in de omgeving met banen van minstens {length} ft.',
+        'status.loadingPlan': 'Vliegplan laden ...',
+        'status.invalidPilotId': 'De Pilot ID bestaat alleen uit cijfers.',
+        'status.unknownPilotId': 'SimBrief kent deze Pilot ID niet.',
+        'status.noFlightPlan': 'Geen vliegplan gevonden bij SimBrief.',
+        'status.noConnection': 'SimBrief is niet bereikbaar.',
         'status.loadingTaf': 'TAF laden ...',
         'status.noTaf': 'Geen geldige TAF beschikbaar.',
         'status.otherTafStation': 'Geen geldige TAF voor {ident}, {station} wordt gebruikt.',
@@ -2853,6 +3079,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequenties',
         'heading.details': 'Details',
         'details.none': 'Geen weer en geen bewolking gemeld',
+        'flight.enterPilotId': 'Voer eenmalig je SimBrief Pilot ID in. Je vindt die op simbrief.com bij de accountinstellingen.',
         'label.observed': 'Waarneming',
         'label.wind': 'Wind',
         'label.visibility': 'Zicht',
@@ -2868,12 +3095,25 @@ const TEXTS = {
         'label.tempMax': 'Max. temp.',
         'label.tempMin': 'Min. temp.',
         'label.windShear': 'Windschering',
+        'label.origin': 'Vertrek',
+        'label.destination': 'Bestemming',
+        'label.alternate': 'Uitwijkhaven',
+        'label.flight': 'Vlucht',
+        'label.aircraft': 'Vliegtuig',
+        'label.distance': 'Afstand',
+        'label.flightTime': 'Vliegtijd',
+        'label.cruise': 'Kruishoogte',
+        'label.blockFuel': 'Blokbrandstof',
+        'label.created': 'Gemaakt',
+        'label.route': 'Route',
+        'label.plannedRunway': 'Geplande baan',
         'value.observed': '{time} (dag {day})',
         'value.windShear': '{wind} op {height} ft',
         'taf.today': 'Vandaag (dag {day}, UTC)',
         'taf.tomorrow': 'Morgen (dag {day}, UTC)',
         'taf.day': 'Dag {day} (UTC)',
         'taf.now': 'Nu',
+        'taf.arrival': 'Aankomst {time}',
         'taf.changing': 'geleidelijk tot {time}',
         'taf.temporary': 'tijdelijk',
         'taf.probability': '{probability} % kans',
@@ -3096,6 +3336,7 @@ const TEXTS = {
         'widget.noMetar': 'Geen METAR geladen',
         'warning.preset': 'Weervoorinstelling "{name}" actief, de METAR toont het echte weer.',
         'warning.presetTaf': 'Weervoorinstelling "{name}" actief, de TAF voorspelt het echte weer.',
+        'warning.oldPlan': 'Gepland vertrek was {departure}. Banen, weer en uitwijkhaven kunnen verouderd zijn. Werk de vlucht bij in SimBrief.',
         'widget.inAir': 'In de lucht',
         'search.icao': 'Voer een ICAO-code in om de METAR op te halen',
         'search.position': 'METAR nabij de huidige vliegtuigpositie ophalen',
@@ -3146,10 +3387,18 @@ const TEXTS = {
     pl: {
         'button.densityAltitudeOn': 'DA wł.',
         'button.densityAltitudeOff': 'DA wył.',
+        'button.loadPlan': 'Wczytaj plan lotu',
+        'button.changePilotId': 'Zmień Pilot ID',
+        'button.deletePilotId': 'Usuń',
         'status.noAirport': 'Nie znaleziono lotniska o kodzie ICAO {ident}.',
         'status.otherStation': 'Brak METAR dla {ident}, użyto {station}.',
         'status.positionStation': 'METAR dla bieżącej pozycji, użyto {station}.',
         'status.noNearby': 'Brak lotnisk w okolicy z pasami o długości co najmniej {length} ft.',
+        'status.loadingPlan': 'Wczytywanie planu lotu ...',
+        'status.invalidPilotId': 'Pilot ID składa się tylko z cyfr.',
+        'status.unknownPilotId': 'SimBrief nie zna tego Pilot ID.',
+        'status.noFlightPlan': 'Nie znaleziono planu lotu w SimBrief.',
+        'status.noConnection': 'Brak połączenia z SimBrief.',
         'status.loadingTaf': 'Wczytywanie TAF ...',
         'status.noTaf': 'Brak ważnej depeszy TAF.',
         'status.otherTafStation': 'Brak ważnej depeszy TAF dla {ident}, użyto {station}.',
@@ -3161,6 +3410,7 @@ const TEXTS = {
         'heading.frequencies': 'Częstotliwości',
         'heading.details': 'Szczegóły',
         'details.none': 'Nie podano zjawisk ani chmur',
+        'flight.enterPilotId': 'Wpisz jednorazowo swój Pilot ID z SimBrief. Znajdziesz go na simbrief.com w ustawieniach konta.',
         'label.observed': 'Obserwacja',
         'label.wind': 'Wiatr',
         'label.visibility': 'Widzialność',
@@ -3176,12 +3426,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. maks.',
         'label.tempMin': 'Temp. min.',
         'label.windShear': 'Uskok wiatru',
+        'label.origin': 'Odlot',
+        'label.destination': 'Cel',
+        'label.alternate': 'Zapasowe',
+        'label.flight': 'Lot',
+        'label.aircraft': 'Samolot',
+        'label.distance': 'Odległość',
+        'label.flightTime': 'Czas lotu',
+        'label.cruise': 'Wys. przelotu',
+        'label.blockFuel': 'Paliwo blokowe',
+        'label.created': 'Utworzono',
+        'label.route': 'Trasa',
+        'label.plannedRunway': 'Pas planowany',
         'value.observed': '{time} (dzień {day})',
         'value.windShear': '{wind} na {height} ft',
         'taf.today': 'Dzisiaj (dzień {day}, UTC)',
         'taf.tomorrow': 'Jutro (dzień {day}, UTC)',
         'taf.day': 'Dzień {day} (UTC)',
         'taf.now': 'Teraz',
+        'taf.arrival': 'Przylot {time}',
         'taf.changing': 'stopniowo do {time}',
         'taf.temporary': 'okresowo',
         'taf.probability': 'prawdopodobieństwo {probability} %',
@@ -3404,6 +3667,7 @@ const TEXTS = {
         'widget.noMetar': 'Nie załadowano METAR',
         'warning.preset': 'Ustawienie pogody „{name}” aktywne, METAR pokazuje rzeczywistą pogodę.',
         'warning.presetTaf': 'Ustawienie pogody „{name}” aktywne, TAF prognozuje rzeczywistą pogodę.',
+        'warning.oldPlan': 'Planowany odlot: {departure}. Pasy, pogoda i lotnisko zapasowe mogą być nieaktualne. Zaktualizuj lot w SimBrief.',
         'widget.inAir': 'W powietrzu',
         'search.icao': 'Wpisz kod ICAO, aby pobrać METAR',
         'search.position': 'Pobierz METAR z okolic bieżącej pozycji samolotu',
@@ -3454,10 +3718,18 @@ const TEXTS = {
     pt: {
         'button.densityAltitudeOn': 'DA sim',
         'button.densityAltitudeOff': 'DA não',
+        'button.loadPlan': 'Carregar plano de voo',
+        'button.changePilotId': 'Alterar Pilot ID',
+        'button.deletePilotId': 'Eliminar',
         'status.noAirport': 'Nenhum aeroporto encontrado com o código ICAO {ident}.',
         'status.otherStation': 'Sem METAR para {ident}, é usado {station}.',
         'status.positionStation': 'METAR da posição atual, é usado {station}.',
         'status.noNearby': 'Nenhum aeroporto próximo com pistas de pelo menos {length} ft.',
+        'status.loadingPlan': 'A carregar plano de voo ...',
+        'status.invalidPilotId': 'O Pilot ID só contém algarismos.',
+        'status.unknownPilotId': 'O SimBrief não conhece este Pilot ID.',
+        'status.noFlightPlan': 'Nenhum plano de voo encontrado no SimBrief.',
+        'status.noConnection': 'Não é possível contactar o SimBrief.',
         'status.loadingTaf': 'A carregar TAF ...',
         'status.noTaf': 'Nenhum TAF válido disponível.',
         'status.otherTafStation': 'Sem TAF válido para {ident}, a usar {station}.',
@@ -3469,6 +3741,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequências',
         'heading.details': 'Detalhes',
         'details.none': 'Sem fenómenos nem nuvens comunicados',
+        'flight.enterPilotId': 'Introduza uma vez o seu Pilot ID do SimBrief. Encontra-o em simbrief.com, nas definições da conta.',
         'label.observed': 'Observado',
         'label.wind': 'Vento',
         'label.visibility': 'Visibilidade',
@@ -3484,12 +3757,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. máx.',
         'label.tempMin': 'Temp. mín.',
         'label.windShear': 'Windshear',
+        'label.origin': 'Partida',
+        'label.destination': 'Destino',
+        'label.alternate': 'Alternante',
+        'label.flight': 'Voo',
+        'label.aircraft': 'Avião',
+        'label.distance': 'Distância',
+        'label.flightTime': 'Tempo de voo',
+        'label.cruise': 'Alt. cruzeiro',
+        'label.blockFuel': 'Comb. bloco',
+        'label.created': 'Criado',
+        'label.route': 'Rota',
+        'label.plannedRunway': 'Pista prevista',
         'value.observed': '{time} (dia {day})',
         'value.windShear': '{wind} a {height} ft',
         'taf.today': 'Hoje (dia {day}, UTC)',
         'taf.tomorrow': 'Amanhã (dia {day}, UTC)',
         'taf.day': 'Dia {day} (UTC)',
         'taf.now': 'Agora',
+        'taf.arrival': 'Chegada {time}',
         'taf.changing': 'gradualmente até às {time}',
         'taf.temporary': 'temporariamente',
         'taf.probability': 'probabilidade de {probability} %',
@@ -3712,6 +3998,7 @@ const TEXTS = {
         'widget.noMetar': 'Nenhum METAR carregado',
         'warning.preset': 'Predefinição «{name}» ativa, o METAR mostra o tempo real.',
         'warning.presetTaf': 'Predefinição «{name}» ativa, o TAF prevê o tempo real.',
+        'warning.oldPlan': 'A partida prevista era {departure}. As pistas, a meteorologia e o alternante podem estar desatualizados. Atualize o voo no SimBrief.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Introduza um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -3762,10 +4049,18 @@ const TEXTS = {
     'pt-BR': {
         'button.densityAltitudeOn': 'DA sim',
         'button.densityAltitudeOff': 'DA não',
+        'button.loadPlan': 'Carregar plano de voo',
+        'button.changePilotId': 'Alterar Pilot ID',
+        'button.deletePilotId': 'Excluir',
         'status.noAirport': 'Nenhum aeroporto encontrado com o código ICAO {ident}.',
         'status.otherStation': 'Sem METAR para {ident}, usando {station}.',
         'status.positionStation': 'METAR da posição atual, usando {station}.',
         'status.noNearby': 'Nenhum aeroporto próximo com pistas de pelo menos {length} ft.',
+        'status.loadingPlan': 'Carregando plano de voo ...',
+        'status.invalidPilotId': 'O Pilot ID contém apenas números.',
+        'status.unknownPilotId': 'O SimBrief não conhece este Pilot ID.',
+        'status.noFlightPlan': 'Nenhum plano de voo encontrado no SimBrief.',
+        'status.noConnection': 'Não foi possível acessar o SimBrief.',
         'status.loadingTaf': 'Carregando TAF ...',
         'status.noTaf': 'Nenhum TAF válido disponível.',
         'status.otherTafStation': 'Sem TAF válido para {ident}, usando {station}.',
@@ -3777,6 +4072,7 @@ const TEXTS = {
         'heading.frequencies': 'Frequências',
         'heading.details': 'Detalhes',
         'details.none': 'Sem fenômenos nem nuvens informados',
+        'flight.enterPilotId': 'Digite uma vez o seu Pilot ID do SimBrief. Você o encontra em simbrief.com, nas configurações da conta.',
         'label.observed': 'Observado',
         'label.wind': 'Vento',
         'label.visibility': 'Visibilidade',
@@ -3792,12 +4088,25 @@ const TEXTS = {
         'label.tempMax': 'Temp. máx.',
         'label.tempMin': 'Temp. mín.',
         'label.windShear': 'Windshear',
+        'label.origin': 'Partida',
+        'label.destination': 'Destino',
+        'label.alternate': 'Alternativa',
+        'label.flight': 'Voo',
+        'label.aircraft': 'Aeronave',
+        'label.distance': 'Distância',
+        'label.flightTime': 'Tempo de voo',
+        'label.cruise': 'Alt. cruzeiro',
+        'label.blockFuel': 'Comb. bloco',
+        'label.created': 'Criado',
+        'label.route': 'Rota',
+        'label.plannedRunway': 'Pista prevista',
         'value.observed': '{time} (dia {day})',
         'value.windShear': '{wind} a {height} ft',
         'taf.today': 'Hoje (dia {day}, UTC)',
         'taf.tomorrow': 'Amanhã (dia {day}, UTC)',
         'taf.day': 'Dia {day} (UTC)',
         'taf.now': 'Agora',
+        'taf.arrival': 'Chegada {time}',
         'taf.changing': 'gradualmente até {time}',
         'taf.temporary': 'temporariamente',
         'taf.probability': 'probabilidade de {probability} %',
@@ -4020,6 +4329,7 @@ const TEXTS = {
         'widget.noMetar': 'Nenhum METAR carregado',
         'warning.preset': 'Predefinição "{name}" ativa, o METAR mostra o tempo real.',
         'warning.presetTaf': 'Predefinição "{name}" ativa, o TAF prevê o tempo real.',
+        'warning.oldPlan': 'A partida prevista era {departure}. Pistas, meteorologia e alternativa podem estar desatualizadas. Atualize o voo no SimBrief.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Digite um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -4070,10 +4380,18 @@ const TEXTS = {
     ru: {
         'button.densityAltitudeOn': 'DA вкл',
         'button.densityAltitudeOff': 'DA выкл',
+        'button.loadPlan': 'Загрузить план полёта',
+        'button.changePilotId': 'Изменить Pilot ID',
+        'button.deletePilotId': 'Удалить',
         'status.noAirport': 'Аэропорт с кодом ICAO {ident} не найден.',
         'status.otherStation': 'Для {ident} нет METAR, используется {station}.',
         'status.positionStation': 'METAR для текущей позиции, используется {station}.',
         'status.noNearby': 'Поблизости нет аэропортов с ВПП длиной не менее {length} ft.',
+        'status.loadingPlan': 'Загрузка плана полёта ...',
+        'status.invalidPilotId': 'Pilot ID состоит только из цифр.',
+        'status.unknownPilotId': 'SimBrief не знает этот Pilot ID.',
+        'status.noFlightPlan': 'В SimBrief нет плана полёта.',
+        'status.noConnection': 'SimBrief недоступен.',
         'status.loadingTaf': 'Загрузка TAF ...',
         'status.noTaf': 'Нет действующего TAF.',
         'status.otherTafStation': 'Нет действующего TAF для {ident}, используется {station}.',
@@ -4085,6 +4403,7 @@ const TEXTS = {
         'heading.frequencies': 'Частоты',
         'heading.details': 'Подробности',
         'details.none': 'Явления и облака не сообщаются',
+        'flight.enterPilotId': 'Введите один раз свой Pilot ID SimBrief. Он указан на simbrief.com в настройках аккаунта.',
         'label.observed': 'Время',
         'label.wind': 'Ветер',
         'label.visibility': 'Видимость',
@@ -4100,12 +4419,25 @@ const TEXTS = {
         'label.tempMax': 'Макс. темп.',
         'label.tempMin': 'Мин. темп.',
         'label.windShear': 'Сдвиг ветра',
+        'label.origin': 'Вылет',
+        'label.destination': 'Назначение',
+        'label.alternate': 'Запасной',
+        'label.flight': 'Рейс',
+        'label.aircraft': 'Самолёт',
+        'label.distance': 'Расстояние',
+        'label.flightTime': 'Время полёта',
+        'label.cruise': 'Крейс. высота',
+        'label.blockFuel': 'Топливо (блок)',
+        'label.created': 'Создан',
+        'label.route': 'Маршрут',
+        'label.plannedRunway': 'ВПП по плану',
         'value.observed': '{time} ({day}-е число)',
         'value.windShear': '{wind} на высоте {height} ft',
         'taf.today': 'Сегодня (день {day}, UTC)',
         'taf.tomorrow': 'Завтра (день {day}, UTC)',
         'taf.day': 'День {day} (UTC)',
         'taf.now': 'Сейчас',
+        'taf.arrival': 'Прибытие {time}',
         'taf.changing': 'постепенно до {time}',
         'taf.temporary': 'временами',
         'taf.probability': 'вероятность {probability} %',
@@ -4328,6 +4660,7 @@ const TEXTS = {
         'widget.noMetar': 'METAR не загружен',
         'warning.preset': 'Активен набор погоды «{name}», METAR показывает реальную погоду.',
         'warning.presetTaf': 'Активен набор погоды «{name}», TAF прогнозирует реальную погоду.',
+        'warning.oldPlan': 'Плановый вылет: {departure}. ВПП, погода и запасной аэродром могли устареть. Обновите рейс в SimBrief.',
         'widget.inAir': 'В воздухе',
         'search.icao': 'Введите код ICAO, чтобы получить METAR',
         'search.position': 'Получить METAR рядом с текущей позицией самолёта',
@@ -4378,10 +4711,18 @@ const TEXTS = {
     sv: {
         'button.densityAltitudeOn': 'DA på',
         'button.densityAltitudeOff': 'DA av',
+        'button.loadPlan': 'Ladda färdplan',
+        'button.changePilotId': 'Ändra Pilot ID',
+        'button.deletePilotId': 'Ta bort',
         'status.noAirport': 'Ingen flygplats hittades för ICAO-koden {ident}.',
         'status.otherStation': 'Ingen METAR för {ident}, använder {station}.',
         'status.positionStation': 'METAR för aktuell position, använder {station}.',
         'status.noNearby': 'Inga flygplatser i närheten med banor på minst {length} ft.',
+        'status.loadingPlan': 'Laddar färdplan ...',
+        'status.invalidPilotId': 'Pilot ID består bara av siffror.',
+        'status.unknownPilotId': 'SimBrief känner inte till detta Pilot ID.',
+        'status.noFlightPlan': 'Ingen färdplan hittades hos SimBrief.',
+        'status.noConnection': 'SimBrief kan inte nås.',
         'status.loadingTaf': 'Laddar TAF ...',
         'status.noTaf': 'Ingen giltig TAF tillgänglig.',
         'status.otherTafStation': 'Ingen giltig TAF för {ident}, använder {station}.',
@@ -4393,6 +4734,7 @@ const TEXTS = {
         'heading.frequencies': 'Frekvenser',
         'heading.details': 'Detaljer',
         'details.none': 'Inget väder och inga moln rapporterade',
+        'flight.enterPilotId': 'Ange ditt SimBrief Pilot ID en gång. Du hittar det på simbrief.com i kontoinställningarna.',
         'label.observed': 'Observerat',
         'label.wind': 'Vind',
         'label.visibility': 'Sikt',
@@ -4408,12 +4750,25 @@ const TEXTS = {
         'label.tempMax': 'Max. temp.',
         'label.tempMin': 'Min. temp.',
         'label.windShear': 'Vindskjuvning',
+        'label.origin': 'Avgång',
+        'label.destination': 'Destination',
+        'label.alternate': 'Alternativ',
+        'label.flight': 'Flygning',
+        'label.aircraft': 'Flygplan',
+        'label.distance': 'Distans',
+        'label.flightTime': 'Flygtid',
+        'label.cruise': 'Marschhöjd',
+        'label.blockFuel': 'Blockbränsle',
+        'label.created': 'Skapad',
+        'label.route': 'Rutt',
+        'label.plannedRunway': 'Planerad bana',
         'value.observed': '{time} (dag {day})',
         'value.windShear': '{wind} på {height} ft',
         'taf.today': 'I dag (dag {day}, UTC)',
         'taf.tomorrow': 'I morgon (dag {day}, UTC)',
         'taf.day': 'Dag {day} (UTC)',
         'taf.now': 'Nu',
+        'taf.arrival': 'Ankomst {time}',
         'taf.changing': 'gradvis till {time}',
         'taf.temporary': 'tidvis',
         'taf.probability': '{probability} % sannolikhet',
@@ -4636,6 +4991,7 @@ const TEXTS = {
         'widget.noMetar': 'Ingen METAR laddad',
         'warning.preset': 'Förinställningen "{name}" är aktiv, METAR visar verkligt väder.',
         'warning.presetTaf': 'Förinställningen "{name}" är aktiv, TAF förutser verkligt väder.',
+        'warning.oldPlan': 'Planerad avgång var {departure}. Banor, väder och alternativ kan vara inaktuella. Uppdatera flygningen i SimBrief.',
         'widget.inAir': 'I luften',
         'search.icao': 'Ange en ICAO-kod för att hämta METAR',
         'search.position': 'Hämta METAR nära flygplanets aktuella position',
@@ -4686,10 +5042,18 @@ const TEXTS = {
     tr: {
         'button.densityAltitudeOn': 'DA açık',
         'button.densityAltitudeOff': 'DA kapalı',
+        'button.loadPlan': 'Uçuş planını yükle',
+        'button.changePilotId': 'Pilot ID değiştir',
+        'button.deletePilotId': 'Sil',
         'status.noAirport': '{ident} ICAO koduna sahip havalimanı bulunamadı.',
         'status.otherStation': '{ident} için METAR yok, {station} kullanılıyor.',
         'status.positionStation': 'Mevcut konum için METAR, {station} kullanılıyor.',
         'status.noNearby': 'Yakında en az {length} ft pisti olan havalimanı yok.',
+        'status.loadingPlan': 'Uçuş planı yükleniyor ...',
+        'status.invalidPilotId': 'Pilot ID yalnızca rakamlardan oluşur.',
+        'status.unknownPilotId': 'SimBrief bu Pilot ID’yi tanımıyor.',
+        'status.noFlightPlan': 'SimBrief’te uçuş planı bulunamadı.',
+        'status.noConnection': 'SimBrief’e ulaşılamıyor.',
         'status.loadingTaf': 'TAF yükleniyor ...',
         'status.noTaf': 'Geçerli TAF yok.',
         'status.otherTafStation': '{ident} için geçerli TAF yok, {station} kullanılıyor.',
@@ -4701,6 +5065,7 @@ const TEXTS = {
         'heading.frequencies': 'Frekanslar',
         'heading.details': 'Ayrıntılar',
         'details.none': 'Hava olayı veya bulut bildirilmedi',
+        'flight.enterPilotId': 'SimBrief Pilot ID’nizi bir kez girin. simbrief.com’da hesap ayarlarında bulabilirsiniz.',
         'label.observed': 'Gözlem',
         'label.wind': 'Rüzgâr',
         'label.visibility': 'Görüş',
@@ -4716,12 +5081,25 @@ const TEXTS = {
         'label.tempMax': 'Maks. sıc.',
         'label.tempMin': 'Min. sıc.',
         'label.windShear': 'Rüzgâr kesmesi',
+        'label.origin': 'Kalkış',
+        'label.destination': 'Varış',
+        'label.alternate': 'Yedek',
+        'label.flight': 'Uçuş',
+        'label.aircraft': 'Uçak',
+        'label.distance': 'Mesafe',
+        'label.flightTime': 'Uçuş süresi',
+        'label.cruise': 'Seyir irtifası',
+        'label.blockFuel': 'Blok yakıt',
+        'label.created': 'Oluşturuldu',
+        'label.route': 'Rota',
+        'label.plannedRunway': 'Planlı pist',
         'value.observed': '{time} (gün {day})',
         'value.windShear': '{height} ft yükseklikte {wind}',
         'taf.today': 'Bugün (gün {day}, UTC)',
         'taf.tomorrow': 'Yarın (gün {day}, UTC)',
         'taf.day': 'Gün {day} (UTC)',
         'taf.now': 'Şimdi',
+        'taf.arrival': 'Varış {time}',
         'taf.changing': '{time} saatine kadar kademeli',
         'taf.temporary': 'geçici',
         'taf.probability': '%{probability} olasılık',
@@ -4944,6 +5322,7 @@ const TEXTS = {
         'widget.noMetar': 'METAR yüklenmedi',
         'warning.preset': '"{name}" hava durumu ayarı etkin, METAR gerçek havayı gösteriyor.',
         'warning.presetTaf': '"{name}" hava durumu ayarı etkin, TAF gerçek havayı tahmin ediyor.',
+        'warning.oldPlan': 'Planlanan kalkış: {departure}. Pistler, hava durumu ve yedek meydan güncel olmayabilir. Lütfen uçuşu SimBrief’te güncelleyin.',
         'widget.inAir': 'Havada',
         'search.icao': 'METAR almak için ICAO kodu girin',
         'search.position': 'Uçağın mevcut konumuna yakın METAR\'ı al',
@@ -4994,10 +5373,18 @@ const TEXTS = {
     'zh-CN': {
         'button.densityAltitudeOn': 'DA 开',
         'button.densityAltitudeOff': 'DA 关',
+        'button.loadPlan': '加载飞行计划',
+        'button.changePilotId': '更改Pilot ID',
+        'button.deletePilotId': '删除',
         'status.noAirport': '未找到ICAO代码为 {ident} 的机场。',
         'status.otherStation': '{ident} 没有METAR，使用 {station}。',
         'status.positionStation': '当前位置的METAR，使用 {station}。',
         'status.noNearby': '附近没有跑道长度至少 {length} ft的机场。',
+        'status.loadingPlan': '正在加载飞行计划 ...',
+        'status.invalidPilotId': 'Pilot ID只包含数字。',
+        'status.unknownPilotId': 'SimBrief找不到此Pilot ID。',
+        'status.noFlightPlan': '在SimBrief上未找到飞行计划。',
+        'status.noConnection': '无法连接SimBrief。',
         'status.loadingTaf': '正在加载TAF ...',
         'status.noTaf': '没有有效的TAF。',
         'status.otherTafStation': '{ident}没有有效的TAF，使用{station}。',
@@ -5009,6 +5396,7 @@ const TEXTS = {
         'heading.frequencies': '频率',
         'heading.details': '详情',
         'details.none': '未报告天气现象和云',
+        'flight.enterPilotId': '请输入一次您的SimBrief Pilot ID。可在simbrief.com的账户设置中找到。',
         'label.observed': '观测',
         'label.wind': '风',
         'label.visibility': '能见度',
@@ -5024,12 +5412,25 @@ const TEXTS = {
         'label.tempMax': '最高气温',
         'label.tempMin': '最低气温',
         'label.windShear': '风切变',
+        'label.origin': '起飞机场',
+        'label.destination': '目的地',
+        'label.alternate': '备降机场',
+        'label.flight': '航班',
+        'label.aircraft': '飞机',
+        'label.distance': '距离',
+        'label.flightTime': '飞行时间',
+        'label.cruise': '巡航高度',
+        'label.blockFuel': '总油量',
+        'label.created': '创建时间',
+        'label.route': '航路',
+        'label.plannedRunway': '计划跑道',
         'value.observed': '{time} ({day}日)',
         'value.windShear': '{height} ft高度{wind}',
         'taf.today': '今天（{day}日，UTC）',
         'taf.tomorrow': '明天（{day}日，UTC）',
         'taf.day': '{day}日（UTC）',
         'taf.now': '现在',
+        'taf.arrival': '到达 {time}',
         'taf.changing': '{time}前逐渐变化',
         'taf.temporary': '短时',
         'taf.probability': '概率{probability}%',
@@ -5252,6 +5653,7 @@ const TEXTS = {
         'widget.noMetar': '未加载METAR',
         'warning.preset': '天气预设“{name}”已启用，METAR显示真实天气。',
         'warning.presetTaf': '天气预设“{name}”已启用，TAF预报真实天气。',
+        'warning.oldPlan': '计划起飞时间为{departure}。跑道、天气和备降机场可能已过时。请在SimBrief中更新航班。',
         'widget.inAir': '飞行中',
         'search.icao': '输入ICAO代码以获取METAR',
         'search.position': '获取飞机当前位置附近的METAR',
@@ -5402,6 +5804,17 @@ const defineSettings = () => settings_define(Object.assign(simLanguage() === 'en
             this.$api.datastore.export(this.widgetStore);
         }
     },
+    pilotId: {
+        label: 'SimBrief Pilot ID',
+        type: 'text',
+        description: t('flight.enterPilotId'),
+        value: this.widgetStore.pilotId,
+        changed: (value) => {
+            // Does not load the flight plan yet, because the number may still be incomplete
+            const pilotId = String(value).trim();
+            if (/^\d*$/.test(pilotId)) setPilotId.call(this, pilotId);
+        }
+    },
     showWidgetAfterMetarFetch: {
         label: t('setting.showWidgetAfterMetarFetch.label'),
         type: 'checkbox',
@@ -5426,14 +5839,16 @@ function applyLanguage() {
     if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
     showNotice.call(this);
     renderTaf.call(this);
+    renderFlight.call(this);
     if (this.ctx) doRender.call(this);
 }
 
-// Shows this.notice below the METAR and this.taf_notice in the header of the TAF: the key of a text and its values, or null
+// Shows this.notice below the METAR, this.taf_notice and this.flight_notice in the headers of their tabs: the key of a text and its values, or null
 function showNotice() {
     if (!this.host_el) return;
     this.metar_el.querySelector('.metar2-notice').textContent = this.notice ? t(...this.notice) : '';
     this.taf_el.querySelector('.metar2-notice').textContent = this.taf_notice ? t(...this.taf_notice) : '';
+    this.flight_el.querySelector('.metar2-notice').textContent = this.flight_notice ? t(...this.flight_notice) : '';
 }
 
 // Saves a setting of the details table and shows the result
@@ -5456,6 +5871,10 @@ loop_1hz(() => {
 
     // Marks the current period
     if (this.taf && Math.floor(Date.now() / 60000) !== this.taf_minute) renderTaf.call(this);
+    if (this.flight && Math.floor(Date.now() / 60000) !== this.flight_minute) {
+        showFlightWarning.call(this);
+        if (this.widgetStore.active && this.widgetStore.tab === 'flight') updateFlightWeather.call(this);
+    }
 
     const weather = askForWeather.call(this);
     if (!weather) return;
@@ -5494,9 +5913,10 @@ function showPresetWarning() {
     if (!this.host_el) return;
     this.metar_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this);
     this.taf_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this, 'warning.presetTaf');
+    this.flight_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this);
 }
 
-// Marks the headers of METAR and TAF if a weather preset is active
+// Marks the headers of all tabs if a weather preset is active
 function showLiveWeather(live) {
     if (!this.host_el) return;
     if (live) {
@@ -5795,9 +6215,188 @@ function loadTaf() {
     });
 }
 
+// The latest flight plan of a SimBrief user, taken over from the EFB app METAR,
+// see https://developers.navigraph.com/docs/simbrief/fetching-ofp-data.
+// The answer comes from outside, so nothing in it is taken for granted. All its values are texts, empty ones are {}.
+
+const FLIGHT_ROLES = ['origin', 'destination', 'alternate'];
+const FLIGHT_TIMEOUT_MS = 20000;
+// After this time, the flight categories next to the flight plan are determined anew
+const FLIGHT_WEATHER_MS = 5 * 60 * 1000;
+// The same limit as on SimBrief's own pages, which then ask whether to reset the departure time
+const OUTDATED_MS = 2 * 60 * 60 * 1000;
+
+const jsonPart = (value, key) => value !== null && typeof value === 'object' ? value[key] : undefined;
+const jsonText = (value) => typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+// Null for missing values and zero, which SimBrief uses for "unknown"
+const jsonPositive = (value) => Number(jsonText(value)) > 0 ? Number(jsonText(value)) : null;
+// From seconds since 1970
+const jsonDate = (value) => jsonPositive(value) === null ? null : new Date(jsonPositive(value) * 1000);
+
+function parseFlightAirport(value, time = null) {
+    const ident = jsonText(jsonPart(value, 'icao_code')).toUpperCase();
+    const degrees = (key) => {
+        const text = jsonText(jsonPart(value, key));
+        return text && isFinite(Number(text)) ? Number(text) : null;
+    };
+    return ident ? {
+        ident, time,
+        name: jsonText(jsonPart(value, 'name')),
+        runway: jsonText(jsonPart(value, 'plan_rwy')),
+        lat: degrees('pos_lat'),
+        lon: degrees('pos_long'),
+    } : null;
+}
+
+// Null if the answer has no departure or destination
+function parseFlightPlan(json) {
+    const general = jsonPart(json, 'general');
+    const times = jsonPart(json, 'times');
+    const params = jsonPart(json, 'params');
+    const aircraft = jsonPart(json, 'aircraft');
+    const alternates = jsonPart(json, 'alternate'); // a list if there are several
+    const time = (name) => jsonDate(jsonPart(times, 'sched_' + name)) || jsonDate(jsonPart(times, 'est_' + name));
+    const origin = parseFlightAirport(jsonPart(json, 'origin'), time('out'));
+    const destination = parseFlightAirport(jsonPart(json, 'destination'), time('in'));
+    if (!origin || !destination) return null;
+
+    const seconds = jsonPositive(jsonPart(times, 'est_time_enroute'));
+    const fuel = jsonPositive(jsonPart(jsonPart(json, 'fuel'), 'plan_ramp'));
+    return {
+        origin, destination,
+        alternate: parseFlightAirport(Array.isArray(alternates) ? alternates[0] : alternates),
+        callsign: jsonText(jsonPart(jsonPart(json, 'atc'), 'callsign'))
+            || jsonText(jsonPart(general, 'icao_airline')) + jsonText(jsonPart(general, 'flight_number')),
+        aircraft: [jsonText(jsonPart(aircraft, 'icaocode')), jsonText(jsonPart(aircraft, 'reg'))].filter(Boolean).join(', '),
+        distanceNm: jsonPositive(jsonPart(general, 'route_distance')) || jsonPositive(jsonPart(general, 'air_distance')),
+        durationMinutes: seconds === null ? null : Math.round(seconds / 60),
+        cruiseFt: jsonPositive(jsonPart(general, 'initial_altitude')),
+        fuel: fuel === null ? '' : (Math.round(fuel) + ' ' + jsonText(jsonPart(params, 'units')).replace(/s$/, '')).trim(),
+        route: jsonText(jsonPart(general, 'route')),
+        created: jsonDate(jsonPart(params, 'time_generated')),
+    };
+}
+
+// The runways planned at an airport, as on the map, e.g. "05". Departure and destination can be the same airport.
+function plannedRunways(flight, ident) {
+    const runways = FLIGHT_ROLES.map((role) => flight[role])
+        .filter((airport) => airport && airport.ident === ident && airport.runway)
+        .map(({ runway }) => runway.replace(/^\d(?!\d)/, '0$&'));
+    return runways.filter((runway, i) => runways.indexOf(runway) === i);
+}
+
+// Whether runways, weather and alternate may no longer fit. On the way, a plan is not outdated before the arrival.
+function isOutdated({ origin, destination }, now, airborne) {
+    const time = (airborne && destination.time) || origin.time;
+    return time !== null && now.getTime() - time.getTime() > OUTDATED_MS;
+}
+
+// The key of the text for an answer without a flight plan
+function getFlightProblem(json) {
+    const status = jsonText(jsonPart(jsonPart(json, 'fetch'), 'status')); // e.g. "Error: Unknown UserID"
+    if (!status) return 'status.noConnection';
+    return /unknown user/i.test(status) ? 'status.unknownPilotId' : 'status.noFlightPlan';
+}
+
+// Promises { flight } or { problem }
+function fetchFlightPlan(pilotId) {
+    const url = 'https://www.simbrief.com/api/xml.fetcher.php?json=1&userid=' + encodeURIComponent(pilotId);
+    const timeout = new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), FLIGHT_TIMEOUT_MS));
+    // Errors have a JSON text as well
+    return Promise.race([fetch(url, { cache: 'no-store' }).then((response) => response.json()), timeout]).then((json) => {
+        const flight = parseFlightPlan(json);
+        return flight ? { flight } : { problem: getFlightProblem(json) };
+    }).catch((e) => {
+        console.error('Metar2: SimBrief: ' + e);
+        return { problem: 'status.noConnection' };
+    });
+}
+
+function setFlight(flight) {
+    this.flight = flight;
+    this.flight_weather_request++;
+    this.flight_weather_time = 0;
+    if (!this.host_el) return;
+    FLIGHT_ROLES.forEach((role) => showFlightCategory.call(this, role, null));
+    renderFlight.call(this);
+    renderTaf.call(this); // marks the arrival
+    if (this.ctx) doRender.call(this); // marks the planned runway
+}
+
+// An empty text deletes the Pilot ID
+function setPilotId(pilotId) {
+    if (pilotId === String(this.widgetStore.pilotId)) return;
+    this.widgetStore.pilotId = pilotId;
+    this.$api.datastore.export(this.widgetStore);
+    this.flight_request++; // drops the answer to a running request
+    this.flight_loading = false;
+    this.flight_notice = null;
+    this.entering_pilot_id = !pilotId;
+    showNotice.call(this);
+    setFlight.call(this, null);
+}
+
+// Replaces the flight plan with the latest one
+function loadFlight() {
+    const request = ++this.flight_request;
+    this.flight_loading = true;
+    this.entering_pilot_id = false;
+    this.flight_notice = ['status.loadingPlan'];
+    showNotice.call(this);
+    renderFlight.call(this);
+    fetchFlightPlan(this.widgetStore.pilotId).then(({ flight, problem }) => {
+        if (request !== this.flight_request) return;
+        this.flight_loading = false;
+        this.flight_notice = problem ? [problem] : null;
+        if (problem === 'status.unknownPilotId') this.entering_pilot_id = true;
+        showNotice.call(this);
+        if (flight) {
+            setFlight.call(this, flight);
+            loadFlightWeather.call(this);
+        } else {
+            renderFlight.call(this); // with the last plan, if any
+        }
+    });
+}
+
+// When the tab gets visible: shows the flight plan, or how to enter the Pilot ID if there is none yet
+function openFlight() {
+    this.entering_pilot_id = !this.widgetStore.pilotId;
+    renderFlight.call(this);
+    if (this.widgetStore.pilotId && !this.flight && !this.flight_loading) loadFlight.call(this);
+    updateFlightWeather.call(this);
+}
+
+function updateFlightWeather() {
+    if (this.flight && Date.now() - this.flight_weather_time > FLIGHT_WEATHER_MS) loadFlightWeather.call(this);
+}
+
+// Shows the flight category of all airports of the flight plan. Asks the simulator itself, because Flow
+// only finds a METAR by position.
+function loadFlightWeather() {
+    const flight = this.flight;
+    const request = ++this.flight_weather_request;
+    this.flight_weather_time = Date.now();
+    const report = (answer) => (answer && answer.metarString) || '';
+    FLIGHT_ROLES.filter((role) => flight[role]).forEach((role) => {
+        const { ident, lat, lon } = flight[role];
+        Coherent.call('GET_METAR_BY_IDENT', ident).then(report)
+            .then((raw) => raw || (lat === null || lon === null ? '' : Coherent.call('GET_METAR_BY_LATLON', lat, lon).then(report)))
+            .catch((e) => {
+                console.error('Metar2: Error while loading a flight category: ' + (e && e.message || JSON.stringify(e)));
+                return '';
+            })
+            .then((raw) => {
+                if (request === this.flight_weather_request) showFlightCategory.call(this, role, raw ? parse_metar(raw) : null);
+            });
+    });
+}
+
 // Shows or hides the widget. This must not wait for style(), which Flow does not always call.
 function setActive(active) {
+    const opened = active && !this.widgetStore.active;
     this.widgetStore.active = active;
+    if (opened && this.widgetStore.tab === 'flight') openFlight.call(this);
     if (!this.host_el) return;
     if (active) {
         this.host_el.classList.add('visible');
@@ -5812,7 +6411,7 @@ run(() => {
     if (this.widgetStore.active) {
         setActive.call(this, false);
     } else {
-        if (!this.icao) {
+        if (!this.icao && !this.flight) {
             // Center the search bar instead of opening it at the mouse cursor,
             // which gets cut off when the mouse is outside the MSFS window.
             this.$api.variables.set('L:P42_FLOW_SET_OTTO_CENTERED', 'number', 1);
@@ -5864,6 +6463,7 @@ function getMETAR(metar_raw, result, callback) {
     // metar_raw.metarString = "LOWS 281420Z 35004KT 0700 OVC002 M03/M03 Q1028 TEMPO 0600 FZFG"; // For runway visual range testing:
     
     
+    showWeatherTab.call(this);
     this.metar = parse_metar(metar_raw.metarString);
     this.metar_string = metar_raw.metarString;
     console.log('Parsed METAR: ' + JSON.stringify(this.metar));
@@ -6123,6 +6723,33 @@ function bearingToCompass(bearing) {
     return directions[index];
 }
 
+// Shows the METAR and TAF of the airport with the given ICAO code. The result is the one of the search bar.
+function loadAirport(icao, result, callback) {
+    this.mode = metar_mode.airport;
+    this.$api.airports.find_airport_by_icao(guid, icao, (airports) => {
+        if (!airports || airports.length == 0) {
+            debug_on && console.log('No airport found for ICAO code ' + icao);
+            result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
+            result.is_note = true;
+            this.notice = ['status.noAirport', { ident: icao }]; // the widget keeps showing the last report
+            this.taf_notice = this.notice;
+            showNotice.call(this);
+            showWeatherTab.call(this);
+            callback([result]);
+            return;
+        }
+        debug_on && console.log('Airport found: ' + airports[0].lat + ' - ' + airports[0].lon);
+        // debug_on && console.log(JSON.stringify(airports[0], null, 2));
+        console.log('Weather: ' + JSON.stringify(this.$api.weather.get_weather()));
+
+        this.airport = airports[0];
+        this.$api.weather.find_metar_from_coords(this.airport.lat, this.airport.lon, (metar_callback) => {
+            getMETAR.call(this, metar_callback, result, callback);
+            return true;
+        })
+    })
+}
+
 // Main search function for Flow Pro
 search(prefixes, (query, callback) => {
     let metar2_result = {
@@ -6150,6 +6777,19 @@ search(prefixes, (query, callback) => {
         execute: null
     };
     
+    let metar2_result_flight = {
+        uid: metar2_result_uid + "_flight",
+        label: 'METAR2 sb',
+        subtext: 'SimBrief: ' + t('button.loadPlan'),
+        execute: null
+    };
+    let metar2_result_pilot_id = {
+        uid: metar2_result_uid + "_pilot_id",
+        label: 'METAR2 id &lt;Pilot ID&gt;',
+        subtext: t('flight.enterPilotId'),
+        execute: null
+    };
+
     // test if any query is given
     if (!query) { 
         return; 
@@ -6158,7 +6798,7 @@ search(prefixes, (query, callback) => {
     // test if query has sufficient parameters
     let data = query.toLowerCase().split(' ');
     if (data.length == 1 || !data[1] ) {
-        callback([metar2_result, metar2_result_current_position, metar2_result_airports, metar2_result_show_hide]);
+        callback([metar2_result, metar2_result_current_position, metar2_result_airports, metar2_result_flight, metar2_result_pilot_id, metar2_result_show_hide]);
         return;
     }
     
@@ -6168,6 +6808,34 @@ search(prefixes, (query, callback) => {
             this.$api.datastore.export(this.widgetStore);
         }
         callback([metar2_result_show_hide]);
+        return true;
+    }
+
+    const showFlight = () => {
+        selectTab.call(this, 'flight');
+        if (this.widgetStore.pilotId) loadFlight.call(this);
+        setActive.call(this, true);
+        openFlight.call(this);
+        this.$api.datastore.export(this.widgetStore);
+    };
+    if (data[1] == 'sb') {
+        metar2_result_flight.execute = showFlight;
+        callback([metar2_result_flight]);
+        return true;
+    }
+
+    if (data[1] == 'id') {
+        if (/^\d+$/.test(data[2] || '')) {
+            metar2_result_pilot_id.label = 'METAR2 id ' + data[2];
+            metar2_result_pilot_id.execute = () => {
+                setPilotId.call(this, data[2]);
+                defineSettings(); // shows the new value there as well
+                showFlight();
+            };
+        } else if (data[2]) {
+            metar2_result_pilot_id.subtext = t('status.invalidPilotId');
+        }
+        callback([metar2_result_pilot_id]);
         return true;
     }
 
@@ -6278,28 +6946,7 @@ search(prefixes, (query, callback) => {
         subtext: t('search.icao'),
         execute: () => {
             console.log('Executing METAR2 for ' + icao);
-            this.mode = metar_mode.airport;
-            this.$api.airports.find_airport_by_icao(guid, icao, (airports) => {
-                if (!airports || airports.length == 0) {
-                    debug_on && console.log('No airport found for ICAO code ' + icao);
-                    metar2_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
-                    metar2_result.is_note = true;
-                    this.notice = ['status.noAirport', { ident: icao }]; // the widget keeps showing the last report
-                    this.taf_notice = this.notice;
-                    showNotice.call(this);
-                    callback([metar2_result]);
-                    return;
-                }
-                debug_on && console.log('Airport found: ' + airports[0].lat + ' - ' + airports[0].lon);
-                // debug_on && console.log(JSON.stringify(airports[0], null, 2));
-                console.log('Weather: ' + JSON.stringify(this.$api.weather.get_weather()));
-
-                this.airport = airports[0];
-                this.$api.weather.find_metar_from_coords(this.airport.lat, this.airport.lon, (metar_callback) => {
-                    getMETAR.call(this, metar_callback, metar2_result, callback);
-                    return true;
-                })
-            })
+            loadAirport.call(this, icao, metar2_result, callback);
             return true;
         }
     };
@@ -6323,7 +6970,7 @@ style(() => {
     if (this.widgetStore.active) {
         return 'active';
     } else {
-        if (this.icao) {
+        if (this.icao || this.flight) {
             return 'armed';
         } else {
             return null;
@@ -6795,19 +7442,28 @@ const SURFACE_COLORS = {
     32: '#777777', // paint
 };
 
-/** `x` and `y` are the upper left corner of the square. */
-function drawRunways(ctx, x, y, strips) {
+/** `x` and `y` are the upper left corner of the square. Runways in `planned` get a white frame, their designation a white box. */
+function drawRunways(ctx, x, y, strips, planned) {
+    const isPlanned = (label) => planned.indexOf(label.text) >= 0;
     ctx.save();
     ctx.translate(x, y);
     // A thin edge sets the dark surfaces off from the background.
-    for (const { start, end, width } of strips)
-        drawLine(ctx, start.x, start.y, end.x, end.y, '#a5b5a5', width + 1.5);
+    for (const { start, end, width, labels } of strips) {
+        const framed = labels.some(isPlanned);
+        drawLine(ctx, start.x, start.y, end.x, end.y, framed ? '#ffffff' : '#a5b5a5', width + (framed ? 5 : 1.5));
+    }
     for (const { start, end, width, surface } of strips) {
         drawLine(ctx, start.x, start.y, end.x, end.y, SURFACE_COLORS[surface] || '#777', width);
     }
     for (const { labels } of strips) {
-        for (const label of labels)
-            drawText(ctx, label.text, label.x, label.y, RUNWAY_LABEL_SIZE);
+        for (const label of labels) {
+            if (isPlanned(label)) {
+                const width = label.text.length * RUNWAY_LABEL_SIZE * 0.62 + 5;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(label.x - width / 2, label.y - RUNWAY_LABEL_SIZE / 2 - 2, width, RUNWAY_LABEL_SIZE + 3);
+            }
+            drawText(ctx, label.text, label.x, label.y, RUNWAY_LABEL_SIZE, isPlanned(label) ? '#000000' : '#ffffff');
+        }
     }
     ctx.restore();
 }
@@ -7374,7 +8030,7 @@ function formatCloud(layer) {
 }
 
 // Returns the rows of the details table as [label, value]
-function getDetails(metar, airport, widgetStore) {
+function getDetails(metar, airport, widgetStore, planned) {
     const rows = [];
     if (metar.time) {
         rows.push([t('label.observed'), t('value.observed', {
@@ -7395,6 +8051,7 @@ function getDetails(metar, airport, widgetStore) {
     if (metar.press) {
         rows.push([t('label.qnh'), widgetStore.qnhInHpa ? Math.round(metar.press.hpa) + ' hPa' : metar.press.inhg.toFixed(2) + ' inHg']);
     }
+    if (planned.length > 0) rows.push([t('label.plannedRunway'), planned.join(', ')]);
     if (airport && airport.altitude != null) {
         const elevationFt = meters2feet(airport.altitude);
         rows.push([t('label.elevation'), Math.round(elevationFt) + ' ft']);
@@ -7426,10 +8083,15 @@ function fillTable(table, rows) {
     appendRows(table, rows);
 }
 
+// The runways of the shown airport in the flight plan
+function getPlannedRunways() {
+    return this.flight && this.airport ? plannedRunways(this.flight, this.airport.icao) : [];
+}
+
 // Fills the details table. Its buttons show the current setting and switch to the other one.
 function renderDetails() {
     const { tempInCelsius, qnhInHpa, showDA } = this.widgetStore;
-    fillTable(this.details_el.querySelector('.metar2-table'), getDetails(this.metar, this.airport, this.widgetStore));
+    fillTable(this.details_el.querySelector('.metar2-table'), getDetails(this.metar, this.airport, this.widgetStore, getPlannedRunways.call(this)));
     this.details_el.querySelector('#Ape42_metar2_temp_unit').textContent = tempInCelsius ? '°C' : '°F';
     this.details_el.querySelector('#Ape42_metar2_qnh_unit').textContent = qnhInHpa ? 'hPa' : 'inHg';
     this.details_el.querySelector('#Ape42_metar2_da').textContent = t(showDA ? 'button.densityAltitudeOn' : 'button.densityAltitudeOff');
@@ -7506,10 +8168,18 @@ function createElement(className, text = '') {
     return el;
 }
 
-// Shows one of the tabs 'metar' and 'taf'
+// Shows one of the tabs 'metar', 'taf' and 'flight'
 function selectTab(tab) {
     this.widgetStore.tab = tab;
-    ['metar', 'taf'].forEach((name) => {
+    if (tab !== 'flight') this.weather_tab = tab;
+    if (!this.host_el) return;
+    // The flight plan has several airports, so the name of the shown one would be misleading there
+    if (tab === 'flight') {
+        this.host_el.classList.add('shows_flight');
+    } else {
+        this.host_el.classList.remove('shows_flight');
+    }
+    ['metar', 'taf', 'flight'].forEach((name) => {
         ['#Ape42_metar2_tab_' + name, '#Ape42_metar2_' + name + '_page'].forEach((selector) => {
             const { classList } = this.host_el.querySelector(selector);
             if (name === tab) {
@@ -7519,6 +8189,11 @@ function selectTab(tab) {
             }
         });
     });
+}
+
+// Leaves the flight plan when the weather of an airport is requested
+function showWeatherTab() {
+    if (this.widgetStore.tab === 'flight') selectTab.call(this, this.weather_tab);
 }
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -7575,6 +8250,10 @@ function renderTaf() {
     if (taf.minima.length > 0) extremes.push([t('label.tempMin'), temperatures(taf.minima)]);
     appendRows(content.appendChild(createElement('metar2-temperatures')), extremes);
 
+    const { flight, airport } = this;
+    const isDestination = flight && airport && this.mode === metar_mode.airport && airport.icao === flight.destination.ident;
+    const arrival = isDestination ? flight.destination.time : null;
+
     let day = -1;
     for (const period of taf.periods) {
         if (dayNumber(period.from) !== day) {
@@ -7582,12 +8261,12 @@ function renderTaf() {
             const key = ['taf.today', 'taf.tomorrow'][day - dayNumber(now)] || 'taf.day';
             content.appendChild(createElement('metar2-heading', t(key, { day: period.from.getUTCDate() })));
         }
-        content.appendChild(createPeriod(period, now));
+        content.appendChild(createPeriod(period, now, arrival));
     }
     content.scrollTop = scrollTop;
 }
 
-function createPeriod(period, now) {
+function createPeriod(period, now, arrival) {
     const { from, to, changeUntil, conditions, category } = period;
     const { wind, visibility, weather, clouds, noClouds, shear } = conditions;
     const current = isCurrent(period, now);
@@ -7596,13 +8275,20 @@ function createPeriod(period, now) {
     const header = el.appendChild(createElement('metar2-period-header'));
     header.appendChild(createElement('metar2-period-time', timeSpan(from, to)));
     if (current) header.appendChild(createElement('metar2-now', t('taf.now')));
+    if (arrival && isCurrent(period, arrival)) {
+        header.appendChild(createElement('metar2-arrival', t('taf.arrival', { time: clockText(arrival) + 'Z' })));
+    }
     const kind = [
         period.probability === null ? '' : t('taf.probability', { probability: period.probability }),
         period.temporary ? t('taf.temporary') : '',
         changeUntil && now < changeUntil ? t('taf.changing', { time: clockText(changeUntil, from) }) : '',
     ].filter(Boolean);
-    header.appendChild(createElement('metar2-period-kind', capitalize(kind.join(', '))));
+    // Next to the arrival there is not enough space for a long text, so it gets a line of its own
+    const kindText = capitalize(kind.join(', '));
+    const hasArrival = header.querySelector('.metar2-arrival') !== null;
+    header.appendChild(createElement('metar2-period-kind', hasArrival ? '' : kindText));
     if (category) showBadge(header.appendChild(createElement('metar2-badge')), category);
+    if (hasArrival && kindText) el.appendChild(createElement('metar2-period-kind own-line', kindText));
 
     const values = [];
     if (wind) values.push([t('label.wind'), capitalize(formatWind(wind))]);
@@ -7618,6 +8304,80 @@ function createPeriod(period, now) {
     layers.forEach((text, i) => lines.push([i > 0 ? '' : t('label.clouds'), text])); // only the first one has the label
     appendRows(el.appendChild(createElement('metar2-lines')), lines);
     return el;
+}
+
+const setVisible = (el, visible) => { el.style.display = visible ? '' : 'none'; };
+
+// Date and time such as "2026-12-28 09:43Z"
+const dateTimeText = (date) => [date.getUTCFullYear(), pad2(date.getUTCMonth() + 1), pad2(date.getUTCDate())].join('-') + ' ' + clockText(date) + 'Z';
+
+// Fills the tab with the flight plan, or with how to enter the Pilot ID
+function renderFlight() {
+    if (!this.flight_el) return;
+    const { flight, entering_pilot_id: entering } = this;
+    const find = (selector) => this.flight_el.querySelector(selector);
+    setVisible(find('.metar2-pilot-id'), entering);
+    setVisible(find('.metar2-plan'), !entering && flight);
+    setVisible(find('#Ape42_metar2_load_plan'), !entering);
+    setVisible(find('#Ape42_metar2_change_pilot_id'), !entering);
+    setVisible(find('#Ape42_metar2_delete_pilot_id'), entering && this.widgetStore.pilotId);
+    find('#Ape42_metar2_load_plan').textContent = t('button.loadPlan');
+    find('#Ape42_metar2_change_pilot_id').textContent = t('button.changePilotId');
+    find('#Ape42_metar2_delete_pilot_id').textContent = t('button.deletePilotId');
+    find('.metar2-pilot-id-text').textContent = t('flight.enterPilotId');
+    find('.metar2-flight-title').textContent = flight && !entering && flight.created
+        ? t('label.created') + ': ' + dateTimeText(flight.created)
+        : 'SimBrief';
+    if (!flight) return;
+
+    FLIGHT_ROLES.forEach((role) => {
+        const airport = flight[role];
+        const row = find('#Ape42_metar2_' + role);
+        setVisible(row, airport);
+        if (!airport) return;
+        row.querySelector('.metar2-label').textContent = t('label.' + role);
+        row.querySelector('.metar2-button').textContent = airport.ident;
+        row.querySelector('.metar2-value').textContent = [
+            airport.name, airport.runway && 'RWY ' + airport.runway, airport.time && clockText(airport.time) + 'Z',
+        ].filter(Boolean).join(', ');
+    });
+    showFlightWarning.call(this);
+
+    const { durationMinutes: minutes } = flight;
+    const labelled = (rows) => rows.filter(([, value]) => value).map(([key, value]) => [t(key), value]);
+    fillTable(find('.metar2-flight-values'), labelled([
+        ['label.flight', flight.callsign],
+        ['label.aircraft', flight.aircraft],
+        ['label.distance', flight.distanceNm && flight.distanceNm + ' NM'],
+        ['label.flightTime', minutes && Math.floor(minutes / 60) + ':' + pad2(minutes % 60) + ' h'],
+        ['label.cruise', flight.cruiseFt && flight.cruiseFt + ' ft'],
+        ['label.blockFuel', flight.fuel],
+    ]));
+    fillTable(find('.metar2-flight-route'), labelled([['label.route', flight.route]]));
+    // Required by https://navigraph.com/legal/brand-guidelines, close to the content
+    find('.metar2-attribution').textContent = 'Copyright © ' + new Date().getFullYear() + ' SimBrief / Navigraph';
+}
+
+function showFlightWarning() {
+    if (!this.flight_el || !this.flight) return;
+    const now = new Date();
+    this.flight_minute = Math.floor(now.getTime() / 60000);
+    const { time } = this.flight.origin;
+    const airborne = !this.$api.variables.get('A:SIM ON GROUND', 'Bool');
+    const outdated = time !== null && isOutdated(this.flight, now, airborne);
+    const warning = this.flight_el.querySelector('.metar2-flight-warning');
+    warning.textContent = outdated ? t('warning.oldPlan', { departure: dateTimeText(time) }) : '';
+    setVisible(warning, outdated);
+}
+
+// Shows the flight category next to an airport of the flight plan, and the station if it is not the airport itself
+function showFlightCategory(role, metar) {
+    if (!this.flight_el) return;
+    const row = this.flight_el.querySelector('#Ape42_metar2_' + role);
+    const badge = row.querySelector('.metar2-badge');
+    row.querySelector('.metar2-station').textContent = metar && metar.icao !== this.flight[role].ident ? metar.icao : '';
+    setVisible(badge, metar);
+    if (metar) showBadge(badge, getFlightCategory(metar));
 }
 
 function doRender() {
@@ -7638,7 +8398,7 @@ function doRender() {
 
     if (this.metar) {
         const strips = this.airport ? layoutRunways(this.airport.runways, mapSize) : [];
-        drawRunways(this.ctx, left, top, strips);
+        drawRunways(this.ctx, left, top, strips, getPlannedRunways.call(this));
         if (this.airport && this.airport.airportClass === 4) { // heliport only
             drawHelipad(this.ctx, left + mapSize / 2, top + mapSize / 2);
         }
@@ -7665,6 +8425,23 @@ function initClicks() {
     const controls = [
         ['#Ape42_metar2_tab_metar', () => selectTab.call(this, 'metar')],
         ['#Ape42_metar2_tab_taf', () => selectTab.call(this, 'taf')],
+        ['#Ape42_metar2_tab_flight', () => {
+            selectTab.call(this, 'flight');
+            openFlight.call(this);
+        }],
+        ['#Ape42_metar2_load_plan', () => loadFlight.call(this)],
+        ['#Ape42_metar2_change_pilot_id', () => {
+            this.entering_pilot_id = true;
+            renderFlight.call(this);
+        }],
+        ['#Ape42_metar2_delete_pilot_id', () => {
+            setPilotId.call(this, '');
+            defineSettings();
+        }],
+        ...FLIGHT_ROLES.map((role) => ['#Ape42_metar2_' + role + ' .metar2-button', () => {
+            const { ident } = this.flight[role];
+            loadAirport.call(this, ident, { uid: metar2_result_uid, label: 'METAR2 ' + ident, subtext: '' }, () => {});
+        }]),
         ['#Ape42_metar2_taf_temp_unit', () => switchSetting('tempInCelsius')],
         ['#Ape42_metar2_close', () => setActive.call(this, false)],
         ['#Ape42_metar2_hud', () => setHud.call(this, !this.widgetStore.hud)],
@@ -7715,6 +8492,7 @@ html_created(el => {
     this.details_el = el.querySelector('#Ape42_metar2_details');
     this.frequencies_el = el.querySelector('#Ape42_metar2_frequencies');
     this.taf_el = el.querySelector('#Ape42_metar2_taf_page');
+    this.flight_el = el.querySelector('#Ape42_metar2_flight_page');
     el.querySelector('#Ape42_metar2_version').textContent = 'v' + VERSION;
 
     showLiveWeather.call(this, this.widgetStore.isLiveWeather);
@@ -7723,6 +8501,7 @@ html_created(el => {
     setSectionOpen(this.frequencies_el, this.widgetStore.frequenciesOpen);
     this.frequencies_el.style.display = 'none'; // until an airport is loaded
     selectTab.call(this, this.widgetStore.tab);
+    FLIGHT_ROLES.forEach((role) => showFlightCategory.call(this, role, null));
     applyLanguage.call(this);
     setHud.call(this, this.widgetStore.hud);
     initClicks.call(this);
