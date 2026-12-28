@@ -20,6 +20,8 @@ this.airport = null;
 this.metar = null;
 this.metar_string = null;
 this.mode = metar_mode.airport;
+this.taf = null;
+this.taf_request = 0;
 
 // Wheel data
 this.icao = null;
@@ -34,6 +36,7 @@ this.metar_line = null;
 this.metar_el = null;
 this.details_el = null;
 this.frequencies_el = null;
+this.taf_el = null;
 
 // Persistent storage for widget settings
 this.widgetStore = {
@@ -51,6 +54,7 @@ this.widgetStore = {
     detailsOpen: true,
     frequenciesOpen: false,
     hud: false,
+    tab: 'metar', // or 'taf'
     english: false,
 };
 this.$api.datastore.import(this.widgetStore);
@@ -66,11 +70,16 @@ const TEXTS = {
         'status.otherStation': 'No METAR for {ident}, using {station}.',
         'status.positionStation': 'METAR for current position, using {station}.',
         'status.noNearby': 'No nearby airports with runways of at least {length} ft.',
+        'status.loadingTaf': 'Loading TAF ...',
+        'status.noTaf': 'No valid TAF available.',
+        'status.otherTafStation': 'No valid TAF for {ident}, using {station}.',
+        'status.positionTafStation': 'TAF for current position, using {station}.',
         'title.near': 'Near {airport}',
         'heading.current': 'Current weather',
         'heading.supplementary': 'Supplementary information',
         'heading.remarks': 'Remarks',
         'heading.frequencies': 'Frequencies',
+        'heading.details': 'Details',
         'details.none': 'No weather or clouds reported',
         'label.observed': 'Observed',
         'label.wind': 'Wind',
@@ -81,7 +90,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Elevation',
         'label.densityAltitude': 'Density alt.',
+        'label.conditions': 'Conditions',
+        'label.issued': 'Issued',
+        'label.valid': 'Valid until',
+        'label.tempMax': 'Max. temp.',
+        'label.tempMin': 'Min. temp.',
+        'label.windShear': 'Wind shear',
         'value.observed': '{time} (day {day})',
+        'value.windShear': '{wind} at {height} ft',
+        'taf.today': 'Today (day {day}, UTC)',
+        'taf.tomorrow': 'Tomorrow (day {day}, UTC)',
+        'taf.day': 'Day {day} (UTC)',
+        'taf.now': 'Now',
+        'taf.changing': 'gradually until {time}',
+        'taf.temporary': 'temporarily',
+        'taf.probability': '{probability} % probability',
         'wind.calm': 'calm',
         'wind.variable': 'variable',
         'wind.gusts': 'gusts {speed} kt',
@@ -300,6 +323,7 @@ const TEXTS = {
         'remark.temperatureMin': 'lowest temperature in the last 6 h: {temperature}',
         'widget.noMetar': 'No METAR loaded',
         'warning.preset': 'Preset "{name}" is active, the METAR shows real weather.',
+        'warning.presetTaf': 'Preset "{name}" is active, the TAF forecasts real weather.',
         'widget.inAir': 'In Air',
         'search.icao': 'Enter ICAO code to get METAR information',
         'search.position': 'Get METAR close to current aircraft position',
@@ -354,11 +378,16 @@ const TEXTS = {
         'status.otherStation': 'Kein METAR für {ident}, verwende {station}.',
         'status.positionStation': 'METAR für die aktuelle Position, verwende {station}.',
         'status.noNearby': 'Keine Flughäfen in der Umgebung mit Pisten ab {length} ft.',
+        'status.loadingTaf': 'TAF wird geladen ...',
+        'status.noTaf': 'Kein gültiger TAF verfügbar.',
+        'status.otherTafStation': 'Kein gültiger TAF für {ident}, verwende {station}.',
+        'status.positionTafStation': 'TAF für aktuelle Position, verwende {station}.',
         'title.near': 'Nahe {airport}',
         'heading.current': 'Aktuelles Wetter',
         'heading.supplementary': 'Zusätzliche Informationen',
         'heading.remarks': 'Anmerkungen',
         'heading.frequencies': 'Frequenzen',
+        'heading.details': 'Details',
         'details.none': 'Kein Wetter und keine Wolken gemeldet',
         'label.observed': 'Beobachtet',
         'label.wind': 'Wind',
@@ -369,7 +398,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Platzhöhe',
         'label.densityAltitude': 'Dichtehöhe',
+        'label.conditions': 'Wetter',
+        'label.issued': 'Ausgegeben',
+        'label.valid': 'Gültig bis',
+        'label.tempMax': 'Höchsttemp.',
+        'label.tempMin': 'Tiefsttemp.',
+        'label.windShear': 'Windscherung',
         'value.observed': '{time} (am {day}.)',
+        'value.windShear': '{wind} in {height} ft',
+        'taf.today': 'Heute (Tag {day}, UTC)',
+        'taf.tomorrow': 'Morgen (Tag {day}, UTC)',
+        'taf.day': 'Tag {day} (UTC)',
+        'taf.now': 'Jetzt',
+        'taf.changing': 'allmählich bis {time}',
+        'taf.temporary': 'zeitweise',
+        'taf.probability': '{probability} % Wahrscheinlichkeit',
         'wind.calm': 'windstill',
         'wind.variable': 'variabel',
         'wind.gusts': 'Böen {speed} kt',
@@ -588,6 +631,7 @@ const TEXTS = {
         'remark.temperatureMin': 'Tiefste Temperatur der letzten 6 h: {temperature}',
         'widget.noMetar': 'Kein METAR geladen',
         'warning.preset': 'Preset „{name}“ aktiv, METAR zeigt echtes Wetter.',
+        'warning.presetTaf': 'Preset „{name}“ aktiv, TAF sagt echtes Wetter voraus.',
         'widget.inAir': 'In der Luft',
         'search.icao': 'ICAO-Code eingeben, um das METAR abzurufen',
         'search.position': 'METAR nahe der aktuellen Flugzeugposition abrufen',
@@ -642,11 +686,16 @@ const TEXTS = {
         'status.otherStation': 'No hay METAR para {ident}, se usa {station}.',
         'status.positionStation': 'METAR de la posición actual, se usa {station}.',
         'status.noNearby': 'No hay aeropuertos cercanos con pistas de al menos {length} ft.',
+        'status.loadingTaf': 'Cargando TAF ...',
+        'status.noTaf': 'No hay ningún TAF válido disponible.',
+        'status.otherTafStation': 'No hay TAF válido para {ident}, se usa {station}.',
+        'status.positionTafStation': 'TAF para la posición actual, se usa {station}.',
         'title.near': 'Cerca de {airport}',
         'heading.current': 'Tiempo actual',
         'heading.supplementary': 'Información adicional',
         'heading.remarks': 'Observaciones',
         'heading.frequencies': 'Frecuencias',
+        'heading.details': 'Detalles',
         'details.none': 'Sin fenómenos ni nubes notificados',
         'label.observed': 'Observado',
         'label.wind': 'Viento',
@@ -657,7 +706,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Elevación',
         'label.densityAltitude': 'Alt. dens.',
+        'label.conditions': 'Tiempo',
+        'label.issued': 'Emitido',
+        'label.valid': 'Válido hasta',
+        'label.tempMax': 'Temp. máx.',
+        'label.tempMin': 'Temp. mín.',
+        'label.windShear': 'Cizalladura',
         'value.observed': '{time} (día {day})',
+        'value.windShear': '{wind} a {height} ft',
+        'taf.today': 'Hoy (día {day}, UTC)',
+        'taf.tomorrow': 'Mañana (día {day}, UTC)',
+        'taf.day': 'Día {day} (UTC)',
+        'taf.now': 'Ahora',
+        'taf.changing': 'gradualmente hasta las {time}',
+        'taf.temporary': 'temporalmente',
+        'taf.probability': 'probabilidad del {probability} %',
         'wind.calm': 'en calma',
         'wind.variable': 'variable',
         'wind.gusts': 'ráfagas {speed} kt',
@@ -876,6 +939,7 @@ const TEXTS = {
         'remark.temperatureMin': 'temperatura mínima de las últimas 6 h: {temperature}',
         'widget.noMetar': 'Ningún METAR cargado',
         'warning.preset': 'Preajuste «{name}» activo, el METAR muestra el tiempo real.',
+        'warning.presetTaf': 'Preajuste «{name}» activo, el TAF pronostica el tiempo real.',
         'widget.inAir': 'En vuelo',
         'search.icao': 'Introduzca un código OACI para obtener el METAR',
         'search.position': 'Obtener el METAR cercano a la posición actual del avión',
@@ -930,11 +994,16 @@ const TEXTS = {
         'status.otherStation': 'Ei METARia: {ident}, käytetään: {station}.',
         'status.positionStation': 'Nykyisen sijainnin METAR, käytetään: {station}.',
         'status.noNearby': 'Lähistöllä ei ole lentoasemia, joiden kiitotie on vähintään {length} ft.',
+        'status.loadingTaf': 'Ladataan TAF-ennustetta ...',
+        'status.noTaf': 'Voimassa olevaa TAF-ennustetta ei ole saatavilla.',
+        'status.otherTafStation': 'Ei voimassa olevaa TAF-ennustetta: {ident}, käytetään {station}.',
+        'status.positionTafStation': 'TAF nykyiselle sijainnille, käytetään {station}.',
         'title.near': 'Lähellä: {airport}',
         'heading.current': 'Nykyinen sää',
         'heading.supplementary': 'Lisätiedot',
         'heading.remarks': 'Huomautukset',
         'heading.frequencies': 'Taajuudet',
+        'heading.details': 'Tiedot',
         'details.none': 'Ei ilmoitettua säätä eikä pilviä',
         'label.observed': 'Havaittu',
         'label.wind': 'Tuuli',
@@ -945,7 +1014,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Korkeus',
         'label.densityAltitude': 'Tiheyskork.',
+        'label.conditions': 'Sää',
+        'label.issued': 'Annettu',
+        'label.valid': 'Voimassa',
+        'label.tempMax': 'Ylin lämpö',
+        'label.tempMin': 'Alin lämpö',
+        'label.windShear': 'Tuuliväänne',
         'value.observed': '{time} (päivä {day})',
+        'value.windShear': '{wind}, korkeus {height} ft',
+        'taf.today': 'Tänään (päivä {day}, UTC)',
+        'taf.tomorrow': 'Huomenna (päivä {day}, UTC)',
+        'taf.day': 'Päivä {day} (UTC)',
+        'taf.now': 'Nyt',
+        'taf.changing': 'vähitellen, {time} mennessä',
+        'taf.temporary': 'ajoittain',
+        'taf.probability': 'todennäköisyys {probability} %',
         'wind.calm': 'tyyntä',
         'wind.variable': 'vaihteleva',
         'wind.gusts': 'puuskat {speed} kt',
@@ -1164,6 +1247,7 @@ const TEXTS = {
         'remark.temperatureMin': 'viimeisten 6 h alin lämpötila: {temperature}',
         'widget.noMetar': 'METARia ei ole ladattu',
         'warning.preset': 'Esiasetus ”{name}” käytössä, METAR näyttää todellisen sään.',
+        'warning.presetTaf': 'Esiasetus ”{name}” käytössä, TAF ennustaa todellista säätä.',
         'widget.inAir': 'Ilmassa',
         'search.icao': 'Hae METAR antamalla ICAO-koodi',
         'search.position': 'Hae METAR koneen nykyisen sijainnin läheltä',
@@ -1218,11 +1302,16 @@ const TEXTS = {
         'status.otherStation': 'Pas de METAR pour {ident}, utilisation de {station}.',
         'status.positionStation': 'METAR pour la position actuelle, utilisation de {station}.',
         'status.noNearby': 'Aucun aéroport à proximité avec des pistes d\'au moins {length} ft.',
+        'status.loadingTaf': 'Chargement du TAF ...',
+        'status.noTaf': 'Aucun TAF valide disponible.',
+        'status.otherTafStation': 'Pas de TAF valide pour {ident}, utilisation de {station}.',
+        'status.positionTafStation': 'TAF pour la position actuelle, utilisation de {station}.',
         'title.near': 'Près de {airport}',
         'heading.current': 'Temps actuel',
         'heading.supplementary': 'Informations supplémentaires',
         'heading.remarks': 'Remarques',
         'heading.frequencies': 'Fréquences',
+        'heading.details': 'Détails',
         'details.none': 'Ni phénomène météo ni nuages signalés',
         'label.observed': 'Observé',
         'label.wind': 'Vent',
@@ -1233,7 +1322,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Altitude',
         'label.densityAltitude': 'Alt. densité',
+        'label.conditions': 'Temps',
+        'label.issued': 'Émis',
+        'label.valid': 'Valable jusqu’au',
+        'label.tempMax': 'Temp. max.',
+        'label.tempMin': 'Temp. min.',
+        'label.windShear': 'Cisaillement',
         'value.observed': '{time} (le {day})',
+        'value.windShear': '{wind} à {height} ft',
+        'taf.today': 'Aujourd’hui (jour {day}, UTC)',
+        'taf.tomorrow': 'Demain (jour {day}, UTC)',
+        'taf.day': 'Jour {day} (UTC)',
+        'taf.now': 'Maintenant',
+        'taf.changing': 'progressivement jusqu’à {time}',
+        'taf.temporary': 'temporairement',
+        'taf.probability': 'probabilité de {probability} %',
         'wind.calm': 'calme',
         'wind.variable': 'variable',
         'wind.gusts': 'rafales {speed} kt',
@@ -1452,6 +1555,7 @@ const TEXTS = {
         'remark.temperatureMin': 'température minimale des 6 dernières heures : {temperature}',
         'widget.noMetar': 'Aucun METAR chargé',
         'warning.preset': 'Préréglage « {name} » actif, le METAR indique la météo réelle.',
+        'warning.presetTaf': 'Préréglage « {name} » actif, le TAF prévoit la météo réelle.',
         'widget.inAir': 'En vol',
         'search.icao': 'Saisir un code OACI pour obtenir le METAR',
         'search.position': 'Obtenir le METAR proche de la position actuelle de l\'avion',
@@ -1506,11 +1610,16 @@ const TEXTS = {
         'status.otherStation': 'Nessun METAR per {ident}, si usa {station}.',
         'status.positionStation': 'METAR per la posizione attuale, si usa {station}.',
         'status.noNearby': 'Nessun aeroporto nei dintorni con piste di almeno {length} ft.',
+        'status.loadingTaf': 'Caricamento TAF ...',
+        'status.noTaf': 'Nessun TAF valido disponibile.',
+        'status.otherTafStation': 'Nessun TAF valido per {ident}, uso {station}.',
+        'status.positionTafStation': 'TAF per la posizione attuale, uso {station}.',
         'title.near': 'Vicino a {airport}',
         'heading.current': 'Tempo attuale',
         'heading.supplementary': 'Informazioni supplementari',
         'heading.remarks': 'Note',
         'heading.frequencies': 'Frequenze',
+        'heading.details': 'Dettagli',
         'details.none': 'Nessun fenomeno e nessuna nube segnalati',
         'label.observed': 'Osservato',
         'label.wind': 'Vento',
@@ -1521,7 +1630,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Elevazione',
         'label.densityAltitude': 'Alt. densità',
+        'label.conditions': 'Tempo',
+        'label.issued': 'Emesso',
+        'label.valid': 'Valido fino',
+        'label.tempMax': 'Temp. max',
+        'label.tempMin': 'Temp. min',
+        'label.windShear': 'Wind shear',
         'value.observed': '{time} (giorno {day})',
+        'value.windShear': '{wind} a {height} ft',
+        'taf.today': 'Oggi (giorno {day}, UTC)',
+        'taf.tomorrow': 'Domani (giorno {day}, UTC)',
+        'taf.day': 'Giorno {day} (UTC)',
+        'taf.now': 'Ora',
+        'taf.changing': 'gradualmente entro le {time}',
+        'taf.temporary': 'temporaneamente',
+        'taf.probability': 'probabilità {probability} %',
         'wind.calm': 'calmo',
         'wind.variable': 'variabile',
         'wind.gusts': 'raffiche {speed} kt',
@@ -1740,6 +1863,7 @@ const TEXTS = {
         'remark.temperatureMin': 'temperatura minima delle ultime 6 h: {temperature}',
         'widget.noMetar': 'Nessun METAR caricato',
         'warning.preset': 'Preset "{name}" attivo, il METAR indica il meteo reale.',
+        'warning.presetTaf': 'Preset "{name}" attivo, il TAF prevede il meteo reale.',
         'widget.inAir': 'In volo',
         'search.icao': 'Inserire un codice ICAO per ottenere il METAR',
         'search.position': 'Ottenere il METAR vicino alla posizione attuale dell\'aereo',
@@ -1794,11 +1918,16 @@ const TEXTS = {
         'status.otherStation': '{ident} のMETARがないため、{station} を使用します。',
         'status.positionStation': '現在地のMETAR、{station} を使用します。',
         'status.noNearby': '{length} ft以上の滑走路がある空港は周辺にありません。',
+        'status.loadingTaf': 'TAFを読み込み中 ...',
+        'status.noTaf': '有効なTAFがありません。',
+        'status.otherTafStation': '{ident}の有効なTAFがないため、{station}を使用します。',
+        'status.positionTafStation': '現在位置のTAF、{station}を使用します。',
         'title.near': '{airport} 付近',
         'heading.current': '現在の天気',
         'heading.supplementary': '補足情報',
         'heading.remarks': '備考',
         'heading.frequencies': '周波数',
+        'heading.details': '詳細',
         'details.none': '天気現象と雲の報告なし',
         'label.observed': '観測',
         'label.wind': '風',
@@ -1809,7 +1938,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': '標高',
         'label.densityAltitude': '密度高度',
+        'label.conditions': '天気',
+        'label.issued': '発表',
+        'label.valid': '有効期限',
+        'label.tempMax': '最高気温',
+        'label.tempMin': '最低気温',
+        'label.windShear': 'ウインドシア',
         'value.observed': '{time} ({day}日)',
+        'value.windShear': '高度{height} ftで{wind}',
+        'taf.today': '今日({day}日、UTC)',
+        'taf.tomorrow': '明日({day}日、UTC)',
+        'taf.day': '{day}日(UTC)',
+        'taf.now': '現在',
+        'taf.changing': '{time}までに徐々に変化',
+        'taf.temporary': '一時的',
+        'taf.probability': '確率{probability} %',
         'wind.calm': '静穏',
         'wind.variable': '風向不定',
         'wind.gusts': '最大瞬間 {speed} kt',
@@ -2028,6 +2171,7 @@ const TEXTS = {
         'remark.temperatureMin': '過去6時間の最低気温: {temperature}',
         'widget.noMetar': 'METARが読み込まれていません',
         'warning.preset': 'プリセット「{name}」が有効です。METARは実際の天気を示します。',
+        'warning.presetTaf': 'プリセット「{name}」が有効です。TAFは実際の天気を予報します。',
         'widget.inAir': '飛行中',
         'search.icao': 'ICAOコードを入力してMETARを取得',
         'search.position': '航空機の現在地に近いMETARを取得',
@@ -2082,11 +2226,16 @@ const TEXTS = {
         'status.otherStation': '{ident}의 METAR가 없어 {station} 사용.',
         'status.positionStation': '현재 위치의 METAR, {station} 사용.',
         'status.noNearby': '주변에 {length} ft 이상의 활주로가 있는 공항이 없습니다.',
+        'status.loadingTaf': 'TAF 불러오는 중 ...',
+        'status.noTaf': '유효한 TAF가 없습니다.',
+        'status.otherTafStation': '{ident}의 유효한 TAF가 없어 {station}을(를) 사용합니다.',
+        'status.positionTafStation': '현재 위치의 TAF, {station} 사용.',
         'title.near': '{airport} 부근',
         'heading.current': '현재 날씨',
         'heading.supplementary': '추가 정보',
         'heading.remarks': '비고',
         'heading.frequencies': '주파수',
+        'heading.details': '세부 정보',
         'details.none': '보고된 날씨 현상과 구름 없음',
         'label.observed': '관측',
         'label.wind': '바람',
@@ -2097,7 +2246,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': '표고',
         'label.densityAltitude': '밀도고도',
+        'label.conditions': '날씨',
+        'label.issued': '발표',
+        'label.valid': '유효 기한',
+        'label.tempMax': '최고 기온',
+        'label.tempMin': '최저 기온',
+        'label.windShear': '윈드시어',
         'value.observed': '{time} ({day}일)',
+        'value.windShear': '{height} ft에서 {wind}',
+        'taf.today': '오늘 ({day}일, UTC)',
+        'taf.tomorrow': '내일 ({day}일, UTC)',
+        'taf.day': '{day}일 (UTC)',
+        'taf.now': '현재',
+        'taf.changing': '{time}까지 점차 변화',
+        'taf.temporary': '일시적',
+        'taf.probability': '확률 {probability} %',
         'wind.calm': '고요',
         'wind.variable': '풍향 변동',
         'wind.gusts': '돌풍 {speed} kt',
@@ -2316,6 +2479,7 @@ const TEXTS = {
         'remark.temperatureMin': '지난 6시간 최저 기온: {temperature}',
         'widget.noMetar': '불러온 METAR 없음',
         'warning.preset': '날씨 프리셋 "{name}" 사용 중, METAR는 실제 날씨를 나타냅니다.',
+        'warning.presetTaf': '날씨 프리셋 "{name}" 사용 중, TAF는 실제 날씨를 예보합니다.',
         'widget.inAir': '비행 중',
         'search.icao': 'ICAO 코드를 입력하여 METAR 가져오기',
         'search.position': '항공기의 현재 위치와 가까운 METAR 가져오기',
@@ -2370,11 +2534,16 @@ const TEXTS = {
         'status.otherStation': 'Ingen METAR for {ident}, bruker {station}.',
         'status.positionStation': 'METAR for gjeldende posisjon, bruker {station}.',
         'status.noNearby': 'Ingen flyplasser i nærheten med baner på minst {length} ft.',
+        'status.loadingTaf': 'Laster TAF ...',
+        'status.noTaf': 'Ingen gyldig TAF tilgjengelig.',
+        'status.otherTafStation': 'Ingen gyldig TAF for {ident}, bruker {station}.',
+        'status.positionTafStation': 'TAF for nåværende posisjon, bruker {station}.',
         'title.near': 'Nær {airport}',
         'heading.current': 'Været nå',
         'heading.supplementary': 'Tilleggsinformasjon',
         'heading.remarks': 'Merknader',
         'heading.frequencies': 'Frekvenser',
+        'heading.details': 'Detaljer',
         'details.none': 'Ingen værfenomener eller skyer rapportert',
         'label.observed': 'Observert',
         'label.wind': 'Vind',
@@ -2385,7 +2554,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Høyde',
         'label.densityAltitude': 'Density alt.',
+        'label.conditions': 'Vær',
+        'label.issued': 'Utstedt',
+        'label.valid': 'Gyldig til',
+        'label.tempMax': 'Maks. temp.',
+        'label.tempMin': 'Min. temp.',
+        'label.windShear': 'Vindskjær',
         'value.observed': '{time} (dag {day})',
+        'value.windShear': '{wind} i {height} ft',
+        'taf.today': 'I dag (dag {day}, UTC)',
+        'taf.tomorrow': 'I morgen (dag {day}, UTC)',
+        'taf.day': 'Dag {day} (UTC)',
+        'taf.now': 'Nå',
+        'taf.changing': 'gradvis innen {time}',
+        'taf.temporary': 'tidvis',
+        'taf.probability': '{probability} % sannsynlighet',
         'wind.calm': 'vindstille',
         'wind.variable': 'variabel',
         'wind.gusts': 'vindkast {speed} kt',
@@ -2604,6 +2787,7 @@ const TEXTS = {
         'remark.temperatureMin': 'laveste temperatur de siste 6 t: {temperature}',
         'widget.noMetar': 'Ingen METAR lastet',
         'warning.preset': 'Forhåndsinnstillingen «{name}» er aktiv, METAR viser virkelig vær.',
+        'warning.presetTaf': 'Forhåndsinnstillingen «{name}» er aktiv, TAF varsler virkelig vær.',
         'widget.inAir': 'I luften',
         'search.icao': 'Skriv inn en ICAO-kode for å hente METAR',
         'search.position': 'Hent METAR nær flyets gjeldende posisjon',
@@ -2658,11 +2842,16 @@ const TEXTS = {
         'status.otherStation': 'Geen METAR voor {ident}, {station} wordt gebruikt.',
         'status.positionStation': 'METAR voor de huidige positie, {station} wordt gebruikt.',
         'status.noNearby': 'Geen vliegvelden in de omgeving met banen van minstens {length} ft.',
+        'status.loadingTaf': 'TAF laden ...',
+        'status.noTaf': 'Geen geldige TAF beschikbaar.',
+        'status.otherTafStation': 'Geen geldige TAF voor {ident}, {station} wordt gebruikt.',
+        'status.positionTafStation': 'TAF voor huidige positie, {station} wordt gebruikt.',
         'title.near': 'Nabij {airport}',
         'heading.current': 'Huidig weer',
         'heading.supplementary': 'Aanvullende informatie',
         'heading.remarks': 'Opmerkingen',
         'heading.frequencies': 'Frequenties',
+        'heading.details': 'Details',
         'details.none': 'Geen weer en geen bewolking gemeld',
         'label.observed': 'Waarneming',
         'label.wind': 'Wind',
@@ -2673,7 +2862,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Hoogte',
         'label.densityAltitude': 'Density alt.',
+        'label.conditions': 'Weer',
+        'label.issued': 'Uitgegeven',
+        'label.valid': 'Geldig tot',
+        'label.tempMax': 'Max. temp.',
+        'label.tempMin': 'Min. temp.',
+        'label.windShear': 'Windschering',
         'value.observed': '{time} (dag {day})',
+        'value.windShear': '{wind} op {height} ft',
+        'taf.today': 'Vandaag (dag {day}, UTC)',
+        'taf.tomorrow': 'Morgen (dag {day}, UTC)',
+        'taf.day': 'Dag {day} (UTC)',
+        'taf.now': 'Nu',
+        'taf.changing': 'geleidelijk tot {time}',
+        'taf.temporary': 'tijdelijk',
+        'taf.probability': '{probability} % kans',
         'wind.calm': 'windstil',
         'wind.variable': 'variabel',
         'wind.gusts': 'windstoten {speed} kt',
@@ -2892,6 +3095,7 @@ const TEXTS = {
         'remark.temperatureMin': 'laagste temperatuur in de afgelopen 6 uur: {temperature}',
         'widget.noMetar': 'Geen METAR geladen',
         'warning.preset': 'Weervoorinstelling "{name}" actief, de METAR toont het echte weer.',
+        'warning.presetTaf': 'Weervoorinstelling "{name}" actief, de TAF voorspelt het echte weer.',
         'widget.inAir': 'In de lucht',
         'search.icao': 'Voer een ICAO-code in om de METAR op te halen',
         'search.position': 'METAR nabij de huidige vliegtuigpositie ophalen',
@@ -2946,11 +3150,16 @@ const TEXTS = {
         'status.otherStation': 'Brak METAR dla {ident}, użyto {station}.',
         'status.positionStation': 'METAR dla bieżącej pozycji, użyto {station}.',
         'status.noNearby': 'Brak lotnisk w okolicy z pasami o długości co najmniej {length} ft.',
+        'status.loadingTaf': 'Wczytywanie TAF ...',
+        'status.noTaf': 'Brak ważnej depeszy TAF.',
+        'status.otherTafStation': 'Brak ważnej depeszy TAF dla {ident}, użyto {station}.',
+        'status.positionTafStation': 'TAF dla bieżącej pozycji, użyto {station}.',
         'title.near': 'W pobliżu {airport}',
         'heading.current': 'Aktualna pogoda',
         'heading.supplementary': 'Informacje dodatkowe',
         'heading.remarks': 'Uwagi',
         'heading.frequencies': 'Częstotliwości',
+        'heading.details': 'Szczegóły',
         'details.none': 'Nie podano zjawisk ani chmur',
         'label.observed': 'Obserwacja',
         'label.wind': 'Wiatr',
@@ -2961,7 +3170,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Wysokość',
         'label.densityAltitude': 'Wys. gęst.',
+        'label.conditions': 'Pogoda',
+        'label.issued': 'Wydano',
+        'label.valid': 'Ważna do',
+        'label.tempMax': 'Temp. maks.',
+        'label.tempMin': 'Temp. min.',
+        'label.windShear': 'Uskok wiatru',
         'value.observed': '{time} (dzień {day})',
+        'value.windShear': '{wind} na {height} ft',
+        'taf.today': 'Dzisiaj (dzień {day}, UTC)',
+        'taf.tomorrow': 'Jutro (dzień {day}, UTC)',
+        'taf.day': 'Dzień {day} (UTC)',
+        'taf.now': 'Teraz',
+        'taf.changing': 'stopniowo do {time}',
+        'taf.temporary': 'okresowo',
+        'taf.probability': 'prawdopodobieństwo {probability} %',
         'wind.calm': 'cisza',
         'wind.variable': 'zmienny',
         'wind.gusts': 'porywy {speed} kt',
@@ -3180,6 +3403,7 @@ const TEXTS = {
         'remark.temperatureMin': 'najniższa temperatura w ostatnich 6 h: {temperature}',
         'widget.noMetar': 'Nie załadowano METAR',
         'warning.preset': 'Ustawienie pogody „{name}” aktywne, METAR pokazuje rzeczywistą pogodę.',
+        'warning.presetTaf': 'Ustawienie pogody „{name}” aktywne, TAF prognozuje rzeczywistą pogodę.',
         'widget.inAir': 'W powietrzu',
         'search.icao': 'Wpisz kod ICAO, aby pobrać METAR',
         'search.position': 'Pobierz METAR z okolic bieżącej pozycji samolotu',
@@ -3234,11 +3458,16 @@ const TEXTS = {
         'status.otherStation': 'Sem METAR para {ident}, é usado {station}.',
         'status.positionStation': 'METAR da posição atual, é usado {station}.',
         'status.noNearby': 'Nenhum aeroporto próximo com pistas de pelo menos {length} ft.',
+        'status.loadingTaf': 'A carregar TAF ...',
+        'status.noTaf': 'Nenhum TAF válido disponível.',
+        'status.otherTafStation': 'Sem TAF válido para {ident}, a usar {station}.',
+        'status.positionTafStation': 'TAF para a posição atual, a usar {station}.',
         'title.near': 'Perto de {airport}',
         'heading.current': 'Tempo atual',
         'heading.supplementary': 'Informação adicional',
         'heading.remarks': 'Observações',
         'heading.frequencies': 'Frequências',
+        'heading.details': 'Detalhes',
         'details.none': 'Sem fenómenos nem nuvens comunicados',
         'label.observed': 'Observado',
         'label.wind': 'Vento',
@@ -3249,7 +3478,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Elevação',
         'label.densityAltitude': 'Alt. dens.',
+        'label.conditions': 'Tempo',
+        'label.issued': 'Emitido',
+        'label.valid': 'Válido até',
+        'label.tempMax': 'Temp. máx.',
+        'label.tempMin': 'Temp. mín.',
+        'label.windShear': 'Windshear',
         'value.observed': '{time} (dia {day})',
+        'value.windShear': '{wind} a {height} ft',
+        'taf.today': 'Hoje (dia {day}, UTC)',
+        'taf.tomorrow': 'Amanhã (dia {day}, UTC)',
+        'taf.day': 'Dia {day} (UTC)',
+        'taf.now': 'Agora',
+        'taf.changing': 'gradualmente até às {time}',
+        'taf.temporary': 'temporariamente',
+        'taf.probability': 'probabilidade de {probability} %',
         'wind.calm': 'calmo',
         'wind.variable': 'variável',
         'wind.gusts': 'rajadas {speed} kt',
@@ -3468,6 +3711,7 @@ const TEXTS = {
         'remark.temperatureMin': 'temperatura mínima das últimas 6 h: {temperature}',
         'widget.noMetar': 'Nenhum METAR carregado',
         'warning.preset': 'Predefinição «{name}» ativa, o METAR mostra o tempo real.',
+        'warning.presetTaf': 'Predefinição «{name}» ativa, o TAF prevê o tempo real.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Introduza um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -3522,11 +3766,16 @@ const TEXTS = {
         'status.otherStation': 'Sem METAR para {ident}, usando {station}.',
         'status.positionStation': 'METAR da posição atual, usando {station}.',
         'status.noNearby': 'Nenhum aeroporto próximo com pistas de pelo menos {length} ft.',
+        'status.loadingTaf': 'Carregando TAF ...',
+        'status.noTaf': 'Nenhum TAF válido disponível.',
+        'status.otherTafStation': 'Sem TAF válido para {ident}, usando {station}.',
+        'status.positionTafStation': 'TAF para a posição atual, usando {station}.',
         'title.near': 'Perto de {airport}',
         'heading.current': 'Tempo atual',
         'heading.supplementary': 'Informações adicionais',
         'heading.remarks': 'Observações',
         'heading.frequencies': 'Frequências',
+        'heading.details': 'Detalhes',
         'details.none': 'Sem fenômenos nem nuvens informados',
         'label.observed': 'Observado',
         'label.wind': 'Vento',
@@ -3537,7 +3786,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Elevação',
         'label.densityAltitude': 'Alt. dens.',
+        'label.conditions': 'Tempo',
+        'label.issued': 'Emitido',
+        'label.valid': 'Válido até',
+        'label.tempMax': 'Temp. máx.',
+        'label.tempMin': 'Temp. mín.',
+        'label.windShear': 'Windshear',
         'value.observed': '{time} (dia {day})',
+        'value.windShear': '{wind} a {height} ft',
+        'taf.today': 'Hoje (dia {day}, UTC)',
+        'taf.tomorrow': 'Amanhã (dia {day}, UTC)',
+        'taf.day': 'Dia {day} (UTC)',
+        'taf.now': 'Agora',
+        'taf.changing': 'gradualmente até {time}',
+        'taf.temporary': 'temporariamente',
+        'taf.probability': 'probabilidade de {probability} %',
         'wind.calm': 'calmo',
         'wind.variable': 'variável',
         'wind.gusts': 'rajadas {speed} kt',
@@ -3756,6 +4019,7 @@ const TEXTS = {
         'remark.temperatureMin': 'temperatura mínima das últimas 6 h: {temperature}',
         'widget.noMetar': 'Nenhum METAR carregado',
         'warning.preset': 'Predefinição "{name}" ativa, o METAR mostra o tempo real.',
+        'warning.presetTaf': 'Predefinição "{name}" ativa, o TAF prevê o tempo real.',
         'widget.inAir': 'Em voo',
         'search.icao': 'Digite um código ICAO para obter o METAR',
         'search.position': 'Obter o METAR próximo da posição atual do avião',
@@ -3810,11 +4074,16 @@ const TEXTS = {
         'status.otherStation': 'Для {ident} нет METAR, используется {station}.',
         'status.positionStation': 'METAR для текущей позиции, используется {station}.',
         'status.noNearby': 'Поблизости нет аэропортов с ВПП длиной не менее {length} ft.',
+        'status.loadingTaf': 'Загрузка TAF ...',
+        'status.noTaf': 'Нет действующего TAF.',
+        'status.otherTafStation': 'Нет действующего TAF для {ident}, используется {station}.',
+        'status.positionTafStation': 'TAF для текущей позиции, используется {station}.',
         'title.near': 'Рядом: {airport}',
         'heading.current': 'Текущая погода',
         'heading.supplementary': 'Дополнительная информация',
         'heading.remarks': 'Примечания',
         'heading.frequencies': 'Частоты',
+        'heading.details': 'Подробности',
         'details.none': 'Явления и облака не сообщаются',
         'label.observed': 'Время',
         'label.wind': 'Ветер',
@@ -3825,7 +4094,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Высота',
         'label.densityAltitude': 'Выс. плотн.',
+        'label.conditions': 'Погода',
+        'label.issued': 'Выпущен',
+        'label.valid': 'Действует до',
+        'label.tempMax': 'Макс. темп.',
+        'label.tempMin': 'Мин. темп.',
+        'label.windShear': 'Сдвиг ветра',
         'value.observed': '{time} ({day}-е число)',
+        'value.windShear': '{wind} на высоте {height} ft',
+        'taf.today': 'Сегодня (день {day}, UTC)',
+        'taf.tomorrow': 'Завтра (день {day}, UTC)',
+        'taf.day': 'День {day} (UTC)',
+        'taf.now': 'Сейчас',
+        'taf.changing': 'постепенно до {time}',
+        'taf.temporary': 'временами',
+        'taf.probability': 'вероятность {probability} %',
         'wind.calm': 'штиль',
         'wind.variable': 'переменный',
         'wind.gusts': 'порывы {speed} kt',
@@ -4044,6 +4327,7 @@ const TEXTS = {
         'remark.temperatureMin': 'минимальная температура за последние 6 ч: {temperature}',
         'widget.noMetar': 'METAR не загружен',
         'warning.preset': 'Активен набор погоды «{name}», METAR показывает реальную погоду.',
+        'warning.presetTaf': 'Активен набор погоды «{name}», TAF прогнозирует реальную погоду.',
         'widget.inAir': 'В воздухе',
         'search.icao': 'Введите код ICAO, чтобы получить METAR',
         'search.position': 'Получить METAR рядом с текущей позицией самолёта',
@@ -4098,11 +4382,16 @@ const TEXTS = {
         'status.otherStation': 'Ingen METAR för {ident}, använder {station}.',
         'status.positionStation': 'METAR för aktuell position, använder {station}.',
         'status.noNearby': 'Inga flygplatser i närheten med banor på minst {length} ft.',
+        'status.loadingTaf': 'Laddar TAF ...',
+        'status.noTaf': 'Ingen giltig TAF tillgänglig.',
+        'status.otherTafStation': 'Ingen giltig TAF för {ident}, använder {station}.',
+        'status.positionTafStation': 'TAF för aktuell position, använder {station}.',
         'title.near': 'Nära {airport}',
         'heading.current': 'Aktuellt väder',
         'heading.supplementary': 'Ytterligare information',
         'heading.remarks': 'Anmärkningar',
         'heading.frequencies': 'Frekvenser',
+        'heading.details': 'Detaljer',
         'details.none': 'Inget väder och inga moln rapporterade',
         'label.observed': 'Observerat',
         'label.wind': 'Vind',
@@ -4113,7 +4402,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Höjd',
         'label.densityAltitude': 'Täthetshöjd',
+        'label.conditions': 'Väder',
+        'label.issued': 'Utfärdad',
+        'label.valid': 'Giltig till',
+        'label.tempMax': 'Max. temp.',
+        'label.tempMin': 'Min. temp.',
+        'label.windShear': 'Vindskjuvning',
         'value.observed': '{time} (dag {day})',
+        'value.windShear': '{wind} på {height} ft',
+        'taf.today': 'I dag (dag {day}, UTC)',
+        'taf.tomorrow': 'I morgon (dag {day}, UTC)',
+        'taf.day': 'Dag {day} (UTC)',
+        'taf.now': 'Nu',
+        'taf.changing': 'gradvis till {time}',
+        'taf.temporary': 'tidvis',
+        'taf.probability': '{probability} % sannolikhet',
         'wind.calm': 'vindstilla',
         'wind.variable': 'variabel',
         'wind.gusts': 'byar {speed} kt',
@@ -4332,6 +4635,7 @@ const TEXTS = {
         'remark.temperatureMin': 'lägsta temperatur de senaste 6 h: {temperature}',
         'widget.noMetar': 'Ingen METAR laddad',
         'warning.preset': 'Förinställningen "{name}" är aktiv, METAR visar verkligt väder.',
+        'warning.presetTaf': 'Förinställningen "{name}" är aktiv, TAF förutser verkligt väder.',
         'widget.inAir': 'I luften',
         'search.icao': 'Ange en ICAO-kod för att hämta METAR',
         'search.position': 'Hämta METAR nära flygplanets aktuella position',
@@ -4386,11 +4690,16 @@ const TEXTS = {
         'status.otherStation': '{ident} için METAR yok, {station} kullanılıyor.',
         'status.positionStation': 'Mevcut konum için METAR, {station} kullanılıyor.',
         'status.noNearby': 'Yakında en az {length} ft pisti olan havalimanı yok.',
+        'status.loadingTaf': 'TAF yükleniyor ...',
+        'status.noTaf': 'Geçerli TAF yok.',
+        'status.otherTafStation': '{ident} için geçerli TAF yok, {station} kullanılıyor.',
+        'status.positionTafStation': 'Mevcut konum için TAF, {station} kullanılıyor.',
         'title.near': 'Yakın: {airport}',
         'heading.current': 'Güncel hava',
         'heading.supplementary': 'Ek bilgiler',
         'heading.remarks': 'Açıklamalar',
         'heading.frequencies': 'Frekanslar',
+        'heading.details': 'Ayrıntılar',
         'details.none': 'Hava olayı veya bulut bildirilmedi',
         'label.observed': 'Gözlem',
         'label.wind': 'Rüzgâr',
@@ -4401,7 +4710,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': 'Rakım',
         'label.densityAltitude': 'Yoğ. irtifa',
+        'label.conditions': 'Hava',
+        'label.issued': 'Yayın',
+        'label.valid': 'Geçerlilik',
+        'label.tempMax': 'Maks. sıc.',
+        'label.tempMin': 'Min. sıc.',
+        'label.windShear': 'Rüzgâr kesmesi',
         'value.observed': '{time} (gün {day})',
+        'value.windShear': '{height} ft yükseklikte {wind}',
+        'taf.today': 'Bugün (gün {day}, UTC)',
+        'taf.tomorrow': 'Yarın (gün {day}, UTC)',
+        'taf.day': 'Gün {day} (UTC)',
+        'taf.now': 'Şimdi',
+        'taf.changing': '{time} saatine kadar kademeli',
+        'taf.temporary': 'geçici',
+        'taf.probability': '%{probability} olasılık',
         'wind.calm': 'sakin',
         'wind.variable': 'değişken',
         'wind.gusts': 'hamle {speed} kt',
@@ -4620,6 +4943,7 @@ const TEXTS = {
         'remark.temperatureMin': 'son 6 saatin en düşük sıcaklığı: {temperature}',
         'widget.noMetar': 'METAR yüklenmedi',
         'warning.preset': '"{name}" hava durumu ayarı etkin, METAR gerçek havayı gösteriyor.',
+        'warning.presetTaf': '"{name}" hava durumu ayarı etkin, TAF gerçek havayı tahmin ediyor.',
         'widget.inAir': 'Havada',
         'search.icao': 'METAR almak için ICAO kodu girin',
         'search.position': 'Uçağın mevcut konumuna yakın METAR\'ı al',
@@ -4674,11 +4998,16 @@ const TEXTS = {
         'status.otherStation': '{ident} 没有METAR，使用 {station}。',
         'status.positionStation': '当前位置的METAR，使用 {station}。',
         'status.noNearby': '附近没有跑道长度至少 {length} ft的机场。',
+        'status.loadingTaf': '正在加载TAF ...',
+        'status.noTaf': '没有有效的TAF。',
+        'status.otherTafStation': '{ident}没有有效的TAF，使用{station}。',
+        'status.positionTafStation': '当前位置的TAF，使用{station}。',
         'title.near': '{airport} 附近',
         'heading.current': '当前天气',
         'heading.supplementary': '补充信息',
         'heading.remarks': '备注',
         'heading.frequencies': '频率',
+        'heading.details': '详情',
         'details.none': '未报告天气现象和云',
         'label.observed': '观测',
         'label.wind': '风',
@@ -4689,7 +5018,21 @@ const TEXTS = {
         'label.qnh': 'QNH',
         'label.elevation': '标高',
         'label.densityAltitude': '密度高度',
+        'label.conditions': '天气',
+        'label.issued': '发布',
+        'label.valid': '有效至',
+        'label.tempMax': '最高气温',
+        'label.tempMin': '最低气温',
+        'label.windShear': '风切变',
         'value.observed': '{time} ({day}日)',
+        'value.windShear': '{height} ft高度{wind}',
+        'taf.today': '今天（{day}日，UTC）',
+        'taf.tomorrow': '明天（{day}日，UTC）',
+        'taf.day': '{day}日（UTC）',
+        'taf.now': '现在',
+        'taf.changing': '{time}前逐渐变化',
+        'taf.temporary': '短时',
+        'taf.probability': '概率{probability}%',
         'wind.calm': '静风',
         'wind.variable': '风向不定',
         'wind.gusts': '阵风 {speed} kt',
@@ -4908,6 +5251,7 @@ const TEXTS = {
         'remark.temperatureMin': '过去6小时最低温度: {temperature}',
         'widget.noMetar': '未加载METAR',
         'warning.preset': '天气预设“{name}”已启用，METAR显示真实天气。',
+        'warning.presetTaf': '天气预设“{name}”已启用，TAF预报真实天气。',
         'widget.inAir': '飞行中',
         'search.icao': '输入ICAO代码以获取METAR',
         'search.position': '获取飞机当前位置附近的METAR',
@@ -5077,16 +5421,19 @@ let shownLanguage = currentLanguage() + simLanguage();
 function applyLanguage() {
     if (!this.host_el) return;
     showPresetWarning.call(this);
-    this.host_el.querySelector('#Ape42_metar2_frequencies .metar2-title').textContent = t('heading.frequencies');
+    this.frequencies_el.querySelector('.metar2-title').textContent = t('heading.frequencies');
+    this.details_el.querySelector('.metar2-title').textContent = t('heading.details');
     if (!this.metar) this.metar_line.textContent = t('widget.noMetar');
     showNotice.call(this);
+    renderTaf.call(this);
     if (this.ctx) doRender.call(this);
 }
 
-// Shows this.notice below the METAR: the key of a text and its values, or null
+// Shows this.notice below the METAR and this.taf_notice in the header of the TAF: the key of a text and its values, or null
 function showNotice() {
     if (!this.host_el) return;
-    this.host_el.querySelector('.metar2-notice').textContent = this.notice ? t(...this.notice) : '';
+    this.metar_el.querySelector('.metar2-notice').textContent = this.notice ? t(...this.notice) : '';
+    this.taf_el.querySelector('.metar2-notice').textContent = this.taf_notice ? t(...this.taf_notice) : '';
 }
 
 // Saves a setting of the details table and shows the result
@@ -5094,6 +5441,7 @@ function applySetting(setting, value) {
     this.widgetStore[setting] = value;
     this.$api.datastore.export(this.widgetStore);
     if (this.metar && this.details_el) renderDetails.call(this);
+    renderTaf.call(this);
 }
 
 // Follow the language of the simulator and the setting for it.
@@ -5105,6 +5453,9 @@ loop_1hz(() => {
         defineSettings();
         applyLanguage.call(this);
     }
+
+    // Marks the current period
+    if (this.taf && Math.floor(Date.now() / 60000) !== this.taf_minute) renderTaf.call(this);
 
     const weather = askForWeather.call(this);
     if (!weather) return;
@@ -5134,24 +5485,24 @@ function askForWeather() {
 }
 
 // The simulator's own presets have a localisation key such as "TT:MENU.WEATHERTYPE_9CLEAR_SKY" as their name
-function getPresetWarning() {
+function getPresetWarning(key = 'warning.preset') {
     const { sPresetName = '' } = this.$api.weather.get_weather() || {};
-    return t('warning.preset', { name: Utils.Translate(sPresetName) || sPresetName });
+    return t(key, { name: Utils.Translate(sPresetName) || sPresetName });
 }
 
 function showPresetWarning() {
     if (!this.host_el) return;
-    this.host_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this);
+    this.metar_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this);
+    this.taf_el.querySelector('.metar2-preset-warning').textContent = getPresetWarning.call(this, 'warning.presetTaf');
 }
 
-// Marks the METAR line if a weather preset is active
+// Marks the headers of METAR and TAF if a weather preset is active
 function showLiveWeather(live) {
-    if (!this.metar_el) return;
-    const header = this.metar_el.querySelector('.metar2-header');
+    if (!this.host_el) return;
     if (live) {
-        header.classList.remove('no_live_weather');
+        this.host_el.classList.remove('no_live_weather');
     } else {
-        header.classList.add('no_live_weather');
+        this.host_el.classList.add('no_live_weather');
     }
 }
 
@@ -5237,6 +5588,211 @@ function parse_metar(metar) {
     }
 
     return metar_data;
+}
+
+// TAF parsing, taken over from the EFB app METAR. The groups have the same form as in a METAR, so parse_metar() reads them.
+// The simulator also delivers parsed values, but without showers and wind shear, so only its text is used.
+const TAF_CHANGE = /^(FM\d{6}|BECMG|TEMPO|INTER|PROB\d\d)$/;
+const NO_CLOUDS = /^(NSC|SKC|CLR|NCD)$/;
+
+// Groups of a TAF only name the day of the month: the date closest to `now` is meant. The hour can be 24.
+function resolveTafTime(now, day, hour, minute = 0) {
+    const distance = (time) => Math.abs(time - now.getTime());
+    const candidates = [-1, 0, 1]
+        .map((offset) => ({ year: now.getUTCFullYear(), month: now.getUTCMonth() + offset }))
+        // Not every month has a day 31
+        .filter(({ year, month }) => day <= new Date(Date.UTC(year, month + 1, 0)).getUTCDate())
+        .map(({ year, month }) => Date.UTC(year, month, day, hour, minute));
+    return new Date(candidates.reduce((best, time) => distance(time) < distance(best) ? time : best));
+}
+
+// What a part of the forecast says. In changes, null means "not mentioned".
+function parseTafConditions(tokens) {
+    const metar = parse_metar('XXXX ' + tokens.join(' '));
+    const cavok = tokens.indexOf('CAVOK') >= 0;
+    const noClouds = tokens.filter((token) => NO_CLOUDS.test(token))[0] || null;
+    let shear = null;
+    for (const token of tokens) {
+        const match = token.match(/^WS(\d{3})\/(\d{5,6}(?:G\d+)?(?:KT|MPS))$/);
+        const wind = match && parse_metar('XXXX ' + match[2]).wind;
+        if (wind) shear = { height: Number(match[1]) * 100, wind };
+    }
+    // "NSW" is the end of significant weather
+    const weather = tokens.indexOf('NSW') >= 0 ? ['NSW'].concat(metar.conditions) : metar.conditions;
+    return {
+        wind: metar.wind || null,
+        visibility: metar.visibility || null,
+        weather: weather.length > 0 || cavok ? weather : null,
+        clouds: metar.clouds.length > 0 || noClouds || cavok ? metar.clouds : null,
+        noClouds,
+        shear,
+    };
+}
+
+// `base` with everything that `change` mentions
+function mergeConditions(base, change) {
+    return {
+        wind: change.wind || base.wind,
+        visibility: change.visibility || base.visibility,
+        weather: change.weather || base.weather,
+        clouds: change.clouds || base.clouds,
+        noClouds: change.clouds ? change.noClouds : base.noClouds,
+        shear: change.shear || base.shear,
+    };
+}
+
+const SEVERITY = ['VFR', 'MVFR', 'IFR', 'LIFR'];
+
+// Returns null if the text is no TAF, or a cancelled or missing one. Else its periods are sorted by time:
+// the prevailing ones follow one another without a gap, all others only deviate from them for a time.
+function parseTaf(raw, now) {
+    const report = raw.trim().replace(/=$/, '').split(/\s+RMK(?:\s+|$)/)[0];
+    const header = report.match(/^(?:TAF\s+)*(?:(?:AMD|COR)\s+)*(\w{4})\s+(\d\d)(\d\d)(\d\d)Z\s+(\d\d)(\d\d)\/(\d\d)(\d\d)\s+(.+)$/);
+    if (!header || /^(CNL|NIL)\b/.test(header[9])) return null;
+    const issued = resolveTafTime(now, Number(header[2]), Number(header[3]), Number(header[4]));
+    // All other times are close to the time of issue, however old the TAF is
+    const time = (day, hour, minute = 0) => resolveTafTime(issued, Number(day), Number(hour), Number(minute));
+    const taf = {
+        raw,
+        icao: header[1],
+        issued,
+        from: time(header[5], header[6]),
+        to: time(header[7], header[8]),
+        periods: [],
+        maxima: [],
+        minima: [],
+    };
+
+    // Each group begins with its change indicator, "PROB30 TEMPO" being a single one
+    const groups = [{ indicators: [], tokens: [] }];
+    for (const token of header[9].split(/\s+/)) {
+        let group = groups[groups.length - 1];
+        const temperature = token.match(/^T([XN])(M?\d+)\/(\d\d)(\d\d)Z$/);
+        if (temperature) {
+            const list = temperature[1] === 'X' ? taf.maxima : taf.minima;
+            list.push({ tempC: Number(temperature[2].replace('M', '-')), time: time(temperature[3], temperature[4]) });
+        } else if (TAF_CHANGE.test(token)) {
+            const continuesProbability = /^PROB/.test(group.indicators[0] || '') && group.tokens.length === 0;
+            if (!continuesProbability) {
+                group = { indicators: [], tokens: [] };
+                groups.push(group);
+            }
+            group.indicators.push(token);
+        } else {
+            group.tokens.push(token);
+        }
+    }
+
+    const deviations = [];
+    const prevailing = [];
+    for (const { indicators, tokens } of groups) {
+        const indicator = indicators[0] || '';
+        const from = indicator.match(/^FM(\d\d)(\d\d)(\d\d)$/);
+        const range = tokens[0] ? tokens[0].match(/^(\d\d)(\d\d)\/(\d\d)(\d\d)$/) : null;
+        const period = {
+            prevailing: true,
+            from: from ? time(from[1], from[2], from[3]) : range ? time(range[1], range[2]) : taf.from,
+            to: taf.to,
+            changeUntil: null, // end of a gradual change (BECMG)
+            probability: null,
+            temporary: false,
+            conditions: parseTafConditions(tokens),
+            category: null, // stays null if a deviation concerns neither visibility nor clouds
+        };
+        if (!indicator || from) {
+            prevailing.push(period);
+        } else if (!range) {
+            continue; // a change without time cannot be shown
+        } else if (indicator === 'BECMG') {
+            period.changeUntil = time(range[3], range[4]);
+            period.conditions = mergeConditions(prevailing[prevailing.length - 1].conditions, period.conditions);
+            prevailing.push(period);
+        } else {
+            period.prevailing = false;
+            period.to = time(range[3], range[4]);
+            period.probability = /^PROB/.test(indicator) ? Number(indicator.slice(4)) : null;
+            period.temporary = !/^PROB/.test(indicators[indicators.length - 1]);
+            deviations.push(period);
+        }
+    }
+    prevailing.forEach((period, i) => {
+        if (prevailing[i + 1]) period.to = prevailing[i + 1].from;
+        period.category = getFlightCategory(period.conditions);
+    });
+    for (const period of deviations) {
+        if (!period.conditions.visibility && !period.conditions.clouds) continue;
+        // What is not mentioned continues to apply. If that changes meanwhile, the worst case counts.
+        period.category = prevailing
+            .filter((p) => p.from < period.to && p.to > period.from)
+            .map((p) => getFlightCategory(mergeConditions(p.conditions, period.conditions)))
+            .reduce((worst, c) => worst && SEVERITY.indexOf(worst[0]) >= SEVERITY.indexOf(c[0]) ? worst : c, null);
+    }
+    // A period without duration would be one that the next change replaces at once
+    taf.periods = prevailing.filter((p) => p.from < p.to).concat(deviations)
+        .map((period, i) => ({ period, i }))
+        .sort((a, b) => a.period.from - b.period.from || a.i - b.i)
+        .map(({ period }) => period);
+    return taf;
+}
+
+const isCurrent = ({ from, to }, now) => from <= now && now < to;
+const isExpired = ({ to }, now) => to <= now;
+
+// How many airports are asked for their TAF at the same time
+const TAF_REQUESTS = 10;
+
+// Promises the valid TAF of the given station, else the closest one to the given position, or null.
+// Flow has no function for TAFs, so this asks the simulator itself.
+function findTaf(lat, lon, ident) {
+    // The simulator keeps outdated TAFs, some are many days old. Like the METARs, they follow the real time.
+    const now = new Date();
+    const valid = (answer) => {
+        const taf = answer && answer.tafString ? parseTaf(answer.tafString, now) : null;
+        return taf && !isExpired(taf, now) ? taf : null;
+    };
+    const ofStation = (icao) => Coherent.call('GET_TAF_BY_IDENT', icao).then(valid);
+
+    // The simulator only finds the closest station, so ask the airports around
+    const askNext = (idents) => idents.length === 0
+        ? null
+        : Promise.all(idents.slice(0, TAF_REQUESTS).map(ofStation))
+            .then((tafs) => tafs.filter(Boolean)[0] || askNext(idents.slice(TAF_REQUESTS)));
+    const nearbyIdents = () => new Promise((resolve, reject) => {
+        this.$api.airports.find_airports_by_coords(guid + '_taf', lon, lat, 200000, 200, (airports) => {
+            const distance = (airport) => getDistance(lat, lon, airport.lat, airport.lon).kilometers;
+            resolve([...airports].sort((a, b) => distance(a) - distance(b)).map(({ icao }) => icao)
+                .filter((icao) => /^[A-Z]{4}$/.test(icao))); // only those with a regular ICAO code have a TAF
+        }, () => {}, reject, true);
+    });
+
+    return (ident ? ofStation(ident) : Promise.resolve(null))
+        .then((taf) => taf || Coherent.call('GET_TAF_BY_LATLON', lat, lon).then(valid))
+        .then((taf) => taf || nearbyIdents().then(askNext));
+}
+
+// Follows the METAR, which does not wait for the TAF
+function loadTaf() {
+    const isPosition = this.mode === metar_mode.position || !this.airport;
+    const [lat, lon] = isPosition ? getAircraftPosition.call(this) : [this.airport.lat, this.airport.lon];
+    const ident = isPosition ? null : this.airport.icao;
+    const request = ++this.taf_request;
+    const show = (taf, notice) => {
+        if (request !== this.taf_request) return; // another airport was chosen meanwhile
+        this.taf = taf;
+        this.taf_notice = notice;
+        showNotice.call(this);
+        renderTaf.call(this);
+        if (this.taf_el) this.taf_el.querySelector('.metar2-scroll').scrollTop = 0;
+    };
+    show(null, ['status.loadingTaf']);
+    findTaf.call(this, lat, lon, ident).then((taf) => {
+        if (!taf) show(null, ['status.noTaf']);
+        else if (isPosition) show(taf, ['status.positionTafStation', { station: taf.icao }]);
+        else show(taf, taf.icao === ident ? null : ['status.otherTafStation', { ident, station: taf.icao }]);
+    }).catch((e) => {
+        console.error('Metar2: Error while loading the TAF: ' + (e && e.message || JSON.stringify(e)));
+        show(null, ['status.noTaf']);
+    });
 }
 
 // Shows or hides the widget. This must not wait for style(), which Flow does not always call.
@@ -5336,6 +5892,7 @@ function getMETAR(metar_raw, result, callback) {
     this.icao = this.airport ? this.airport.icao : 'Pos.';
     this.airport_name = this.airport ? this.airport.name : '';
     this.metar_icao =  this.metar.icao;
+    loadTaf.call(this);
 
     result.subtext += '<p>' + metar_raw.metarString + '</p>';
     result.subtext += buildMetarSubtext(this.metar, this.airport, this.widgetStore);
@@ -5728,6 +6285,7 @@ search(prefixes, (query, callback) => {
                     metar2_result.subtext = '<p>' + t('status.noAirport', { ident: italic(icao) }) + '</p>';
                     metar2_result.is_note = true;
                     this.notice = ['status.noAirport', { ident: icao }]; // the widget keeps showing the last report
+                    this.taf_notice = this.notice;
                     showNotice.call(this);
                     callback([metar2_result]);
                     return;
@@ -6477,6 +7035,19 @@ function describeClouds(group) {
     return match[3] ? text + ', ' + t('cloud.' + match[3]) : text;
 }
 
+// Cloud layer with the height first, for a list of layers: "1000 ft: Broken clouds (5-7/8), towering cumulus"
+function describeLayer({ code, type, height }) {
+    if (code === 'VV') return capitalize(t('cloud.VV', { height }));
+    const clouds = t(code === '///' ? 'cloud.unknownAmount' : 'cloud.' + code);
+    return (height === null ? capitalize(t('cloud.atUnknown', { clouds })) : height + ' ft: ' + capitalize(clouds))
+        + (type ? ', ' + t('cloud.' + type) : '');
+}
+
+// Weather of a TAF such as ['-RA', 'BR'] in words; unknown groups are shown as they are
+function describeWeatherGroups(groups) {
+    return groups.map((group) => hasText('fixed.' + group) ? t('fixed.' + group) : describeCondition(group) || group).join(', ');
+}
+
 // Runway visual range such as "R17L/2600FT", "R01L/0600V1000FT" or "R25/M0300N", or null for all other groups
 function describeRunwayVisualRange(group) {
     const match = group.match(/^R(\d\d[LCR]?)\/([MP]?)(\d{4})(?:V([MP]?)(\d{4}))?(FT)?(?:\/?([UDN]))?$/);
@@ -6920,7 +7491,133 @@ function renderHtml() {
     renderDetails.call(this);
     const frequencies = getFrequencies(airport);
     fillTable(this.frequencies_el.querySelector('.metar2-content'), frequencies);
-    this.frequencies_el.style.display = frequencies.length > 0 ? '' : 'none';
+    this.frequencies_el.style.display = '';
+    if (frequencies.length > 0) {
+        this.frequencies_el.classList.remove('empty');
+    } else {
+        this.frequencies_el.classList.add('empty');
+    }
+}
+
+function createElement(className, text = '') {
+    const el = document.createElement('div');
+    el.className = className;
+    el.textContent = text;
+    return el;
+}
+
+// Shows one of the tabs 'metar' and 'taf'
+function selectTab(tab) {
+    this.widgetStore.tab = tab;
+    ['metar', 'taf'].forEach((name) => {
+        ['#Ape42_metar2_tab_' + name, '#Ape42_metar2_' + name + '_page'].forEach((selector) => {
+            const { classList } = this.host_el.querySelector(selector);
+            if (name === tab) {
+                classList.add('active');
+            } else {
+                classList.remove('active');
+            }
+        });
+    });
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+const dayNumber = (date) => Math.floor(date.getTime() / DAY_MS);
+
+// Time such as "14:00". The end of a day is 24:00 if it is the end of a time span that began before.
+function clockText(date, from) {
+    const time = pad2(date.getUTCHours()) + ':' + pad2(date.getUTCMinutes());
+    return from && time === '00:00' && dayNumber(date) === dayNumber(from) + 1 ? '24:00' : time;
+}
+
+// Time span such as "06:00 - 24:00" or "18:00 - 12:00 (29)"
+function timeSpan(from, to) {
+    const end = clockText(to, from);
+    const isOtherDay = end !== '24:00' && dayNumber(to) !== dayNumber(from);
+    return clockText(from) + ' - ' + end + (isOtherDay ? ' (' + to.getUTCDate() + ')' : '');
+}
+
+const dayTimeText = (date) => t('value.observed', { time: clockText(date) + 'Z', day: date.getUTCDate() });
+
+// Fills the tab with the TAF
+function renderTaf() {
+    if (!this.taf_el) return;
+    const now = new Date();
+    this.taf_minute = Math.floor(now.getTime() / 60000);
+    if (this.taf && isExpired(this.taf, now)) {
+        this.taf = null;
+        this.taf_notice = ['status.noTaf'];
+        showNotice.call(this);
+    }
+    const taf = this.taf;
+    const content = this.taf_el.querySelector('.metar2-scroll');
+    const { scrollTop } = content;
+    content.innerHTML = '';
+    this.taf_el.querySelector('.metar2-validity').textContent = taf
+        ? t('label.issued') + ': ' + dayTimeText(taf.issued) + ', ' + t('label.valid') + ': ' + dayTimeText(taf.to)
+        : '';
+
+    // Many TAFs have no temperatures, so there would be nothing to convert
+    const { tempInCelsius } = this.widgetStore;
+    const unitButton = this.taf_el.querySelector('#Ape42_metar2_taf_temp_unit');
+    unitButton.textContent = tempInCelsius ? '°C' : '°F';
+    unitButton.style.display = taf && taf.maxima.length + taf.minima.length > 0 ? '' : 'none';
+    if (!taf) return;
+
+    // Each change begins a line, as in printed TAFs
+    content.appendChild(createElement('metar2-raw', taf.raw.trim()
+        .replace(/\s+(?=(FM\d{6}|BECMG|INTER|PROB\d\d|TEMPO)\b)/g, '\n').replace(/(PROB\d\d)\n/g, '$1 ')));
+
+    const temperatures = (list) => list.map(({ tempC, time }) =>
+        (tempInCelsius ? tempC + '°C' : Math.round(celsius2fahrenheit(tempC)) + '°F') + ', ' + dayTimeText(time)).join('; ');
+    const extremes = [];
+    if (taf.maxima.length > 0) extremes.push([t('label.tempMax'), temperatures(taf.maxima)]);
+    if (taf.minima.length > 0) extremes.push([t('label.tempMin'), temperatures(taf.minima)]);
+    appendRows(content.appendChild(createElement('metar2-temperatures')), extremes);
+
+    let day = -1;
+    for (const period of taf.periods) {
+        if (dayNumber(period.from) !== day) {
+            day = dayNumber(period.from);
+            const key = ['taf.today', 'taf.tomorrow'][day - dayNumber(now)] || 'taf.day';
+            content.appendChild(createElement('metar2-heading', t(key, { day: period.from.getUTCDate() })));
+        }
+        content.appendChild(createPeriod(period, now));
+    }
+    content.scrollTop = scrollTop;
+}
+
+function createPeriod(period, now) {
+    const { from, to, changeUntil, conditions, category } = period;
+    const { wind, visibility, weather, clouds, noClouds, shear } = conditions;
+    const current = isCurrent(period, now);
+    const el = createElement('metar2-period' + (period.prevailing ? '' : ' deviation') + (current ? ' current' : ''));
+
+    const header = el.appendChild(createElement('metar2-period-header'));
+    header.appendChild(createElement('metar2-period-time', timeSpan(from, to)));
+    if (current) header.appendChild(createElement('metar2-now', t('taf.now')));
+    const kind = [
+        period.probability === null ? '' : t('taf.probability', { probability: period.probability }),
+        period.temporary ? t('taf.temporary') : '',
+        changeUntil && now < changeUntil ? t('taf.changing', { time: clockText(changeUntil, from) }) : '',
+    ].filter(Boolean);
+    header.appendChild(createElement('metar2-period-kind', capitalize(kind.join(', '))));
+    if (category) showBadge(header.appendChild(createElement('metar2-badge')), category);
+
+    const values = [];
+    if (wind) values.push([t('label.wind'), capitalize(formatWind(wind))]);
+    if (visibility) values.push([t('label.visibility'), formatVisibility(visibility)]);
+    appendRows(el.appendChild(createElement('metar2-values')), values);
+
+    // These can be long, so they get the full width
+    const lines = [];
+    if (weather && weather.length > 0) lines.push([t('label.conditions'), capitalize(describeWeatherGroups(weather))]);
+    if (shear) lines.push([t('label.windShear'), t('value.windShear', { wind: formatWind(shear.wind), height: shear.height })]);
+    const layers = (clouds || []).map(describeLayer);
+    if (layers.length === 0 && noClouds) layers.push(capitalize(t('fixed.' + noClouds)));
+    layers.forEach((text, i) => lines.push([i > 0 ? '' : t('label.clouds'), text])); // only the first one has the label
+    appendRows(el.appendChild(createElement('metar2-lines')), lines);
+    return el;
 }
 
 function doRender() {
@@ -6954,7 +7651,7 @@ function doRender() {
 }
 
 // Handles clicks on the buttons and on the headers, which show or hide their section.
-// The widget is moved with the METAR text only (data-dragarea), so a click here can't move it by accident.
+// The widget is moved with the title bar and the report only (data-dragarea), so a click here can't move it by accident.
 function initClicks() {
     const toggleSection = (section, setting) => {
         this.widgetStore[setting] = !this.widgetStore[setting];
@@ -6966,6 +7663,9 @@ function initClicks() {
     };
 
     const controls = [
+        ['#Ape42_metar2_tab_metar', () => selectTab.call(this, 'metar')],
+        ['#Ape42_metar2_tab_taf', () => selectTab.call(this, 'taf')],
+        ['#Ape42_metar2_taf_temp_unit', () => switchSetting('tempInCelsius')],
         ['#Ape42_metar2_close', () => setActive.call(this, false)],
         ['#Ape42_metar2_hud', () => setHud.call(this, !this.widgetStore.hud)],
         ['#Ape42_metar2_temp_unit', () => switchSetting('tempInCelsius')],
@@ -6973,13 +7673,15 @@ function initClicks() {
         ['#Ape42_metar2_da', () => switchSetting('showDA')],
         ['#Ape42_metar2_metar_toggle', () => toggleSection(this.metar_el, 'metarOpen')],
         ['#Ape42_metar2_details .metar2-header', () => toggleSection(this.details_el, 'detailsOpen')],
-        ['#Ape42_metar2_frequencies .metar2-header', () => toggleSection(this.frequencies_el, 'frequenciesOpen')],
+        ['#Ape42_metar2_frequencies .metar2-header', () => {
+            if (!this.frequencies_el.classList.contains('empty')) toggleSection(this.frequencies_el, 'frequenciesOpen');
+        }],
     ].map(([selector, action]) => ({ element: this.host_el.querySelector(selector), action }));
 
     // Flow doesn't always deliver the clicked element as e.target, so find it by coordinates
     const findControl = (e) => controls.find(({ element }) => {
         const r = element.getBoundingClientRect();
-        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     });
 
     // The mouse must go down and up on the same control, so moving the widget never triggers one
@@ -7012,13 +7714,15 @@ html_created(el => {
     this.metar_el = el.querySelector('#Ape42_metar2_metar');
     this.details_el = el.querySelector('#Ape42_metar2_details');
     this.frequencies_el = el.querySelector('#Ape42_metar2_frequencies');
+    this.taf_el = el.querySelector('#Ape42_metar2_taf_page');
     el.querySelector('#Ape42_metar2_version').textContent = 'v' + VERSION;
 
     showLiveWeather.call(this, this.widgetStore.isLiveWeather);
     setSectionOpen(this.metar_el, this.widgetStore.metarOpen);
     setSectionOpen(this.details_el, this.widgetStore.detailsOpen);
     setSectionOpen(this.frequencies_el, this.widgetStore.frequenciesOpen);
-    this.frequencies_el.style.display = 'none'; // until an airport with frequencies is loaded
+    this.frequencies_el.style.display = 'none'; // until an airport is loaded
+    selectTab.call(this, this.widgetStore.tab);
     applyLanguage.call(this);
     setHud.call(this, this.widgetStore.hud);
     initClicks.call(this);

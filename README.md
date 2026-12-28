@@ -6,6 +6,9 @@ widget takes the one nearest to the airport.
 
 All data will be visualized inside a window of Flow Pro. There are Otto commands to show, hide and toggle the window.
 
+The window has two tabs: _METAR_ shows the current weather, _TAF_ the forecast in plain language. If the airport does not have a
+valid TAF, the widget takes the nearest one. The airport and its frequencies are shown on both tabs.
+
 Planned or possible improvements are listed in [IDEAS.md](IDEAS.md).
 
 ## License

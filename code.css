@@ -41,7 +41,43 @@
     border: 1px solid black;
 }
 
-#Ape42_metar2 .metar2-header.no_live_weather {
+/* The title bar with the tabs. The free space between them and the buttons moves the widget. */
+#Ape42_metar2 .metar2-titlebar {
+    align-items: stretch;
+    padding: 0 5px 0 0;
+}
+
+#Ape42_metar2 .metar2-titlebar .metar2-button {
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+#Ape42_metar2 .metar2-drag {
+    flex: 1 1 0;
+}
+
+/* The active tab also differs in weight and by its underline, not only in colour */
+#Ape42_metar2 .metar2-tab {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 80px;
+    height: 30px;
+    border-right: 1px solid black;
+    border-bottom: 3px solid transparent;
+    color: #ccc;
+    font-size: 14px;
+    line-height: 28px;
+    text-align: center;
+}
+
+#Ape42_metar2 .metar2-tab.active {
+    border-bottom-color: white;
+    background-color: rgba(255, 255, 255, 0.2);
+    color: white;
+    font-weight: bold;
+}
+
+#Ape42_metar2.no_live_weather .metar2-weather {
     background-color: rgba(192, 0, 0, 0.5);
 }
 
@@ -88,12 +124,13 @@
     background-color: rgba(64, 64, 64, 0.75);
 }
 
-#Ape42_metar2.hud .metar2-header.no_live_weather {
+#Ape42_metar2.hud.no_live_weather .metar2-weather {
     background-color: rgba(149, 21, 21, 0.75);
 }
 
 /* A black outline keeps the white text readable in front of a bright view */
-#Ape42_metar2.hud .metar2-content {
+#Ape42_metar2.hud .metar2-content,
+#Ape42_metar2.hud .metar2-scroll {
     font-weight: bold;
     text-shadow: 1px 0 0 black, -1px 0 0 black, 0 1px 0 black, 0 -1px 0 black,
         1px 1px 0 black, -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black;
@@ -110,17 +147,18 @@
     font-weight: bold;
 }
 
-#Ape42_metar2 .no_live_weather .metar2-preset-warning {
+#Ape42_metar2.no_live_weather .metar2-preset-warning {
     display: block;
 }
 
-/* Where the METAR comes from if it is not the airport's own one, or that an airport was not found */
+/* Where the METAR or TAF comes from if it is not the airport's own one, or that an airport was not found */
 #Ape42_metar2 .metar2-notice {
     margin-top: 3px;
     color: #ffd98a;
 }
 
-#Ape42_metar2 .metar2-notice:empty {
+#Ape42_metar2 .metar2-notice:empty,
+#Ape42_metar2 .metar2-validity:empty {
     display: none;
 }
 
@@ -256,6 +294,18 @@
     font-weight: bold;
 }
 
+/* Belongs to the airport's name, which fills the header */
+#Ape42_metar2_frequencies .metar2-title {
+    flex: 0 0 auto;
+    margin-left: 8px;
+}
+
+#Ape42_metar2_frequencies.empty .metar2-title,
+#Ape42_metar2_frequencies.empty .metar2-arrow,
+#Ape42_metar2_frequencies.empty .metar2-content {
+    display: none;
+}
+
 #Ape42_metar2 .metar2-badge {
     flex: 0 0 auto;
     width: 48px;
@@ -265,4 +315,155 @@
     line-height: 20px;
     font-weight: bold;
     text-align: center;
+}
+
+/* The TAF has a fixed height, so that long ones don't cover the view. It is about that of the METAR with closed sections. */
+#Ape42_metar2_taf_page {
+    height: 335px;
+    flex-direction: column;
+}
+
+#Ape42_metar2_metar_page,
+#Ape42_metar2_taf_page {
+    display: none;
+}
+
+#Ape42_metar2_metar_page.active {
+    display: block;
+}
+
+#Ape42_metar2_taf_page.active {
+    display: flex;
+}
+
+#Ape42_metar2_metar_page canvas {
+    display: block;
+}
+
+#Ape42_metar2_taf_page .metar2-header {
+    flex: 0 0 auto;
+}
+
+#Ape42_metar2 .metar2-validity {
+    font-weight: bold;
+}
+
+#Ape42_metar2 .metar2-scroll {
+    flex: 1 1 0;
+    padding: 4px 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    pointer-events: all;
+}
+
+/* Wide enough to be dragged with the mouse */
+#Ape42_metar2 .metar2-scroll::-webkit-scrollbar {
+    width: 14px;
+}
+
+#Ape42_metar2 .metar2-scroll::-webkit-scrollbar-track {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+#Ape42_metar2 .metar2-scroll::-webkit-scrollbar-thumb {
+    border: 1px solid black;
+    border-radius: 4px;
+    background-color: #ccc;
+}
+
+#Ape42_metar2 .metar2-raw {
+    margin-bottom: 6px;
+    font-family: monospace;
+    font-size: 14px;
+    white-space: pre-wrap;
+}
+
+#Ape42_metar2_taf_page .metar2-heading {
+    margin-top: 6px;
+    width: auto;
+}
+
+#Ape42_metar2 .metar2-lines .metar2-row,
+#Ape42_metar2 .metar2-temperatures .metar2-row {
+    width: 100%;
+}
+
+#Ape42_metar2_taf_page .metar2-label {
+    box-sizing: border-box;
+    width: 92px;
+    padding-right: 6px;
+    word-wrap: break-word;
+}
+
+/* The wind can have gusts and needs more space than the visibility */
+#Ape42_metar2 .metar2-values .metar2-row {
+    width: 43%;
+}
+
+#Ape42_metar2 .metar2-values .metar2-row:first-child {
+    width: 57%;
+}
+
+#Ape42_metar2 .metar2-values .metar2-row:nth-child(2) .metar2-label {
+    width: 82px;
+}
+
+#Ape42_metar2 .metar2-period {
+    margin: 4px 0;
+    padding: 3px 6px;
+    border-left: 4px solid transparent;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+/* Deviations belong to the prevailing conditions above them */
+#Ape42_metar2 .metar2-period.deviation {
+    margin-left: 18px;
+}
+
+/* The word "Now" says the same as this line */
+#Ape42_metar2 .metar2-period.current {
+    border-left-color: white;
+}
+
+#Ape42_metar2.hud .metar2-period {
+    background-color: transparent;
+}
+
+#Ape42_metar2 .metar2-period-header,
+#Ape42_metar2 .metar2-values {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+#Ape42_metar2 .metar2-period-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    min-height: 20px;
+}
+
+#Ape42_metar2 .metar2-period-time {
+    flex: 0 0 auto;
+    font-weight: bold;
+}
+
+#Ape42_metar2 .metar2-now {
+    flex: 0 0 auto;
+    margin-left: 8px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background-color: white;
+    color: black;
+    font-weight: bold;
+    text-shadow: none;
+}
+
+#Ape42_metar2 .metar2-period-kind {
+    flex: 1 1 0;
+    margin-left: 8px;
+    color: #ffc861;
+}
+
+#Ape42_metar2 .metar2-period .metar2-badge {
+    text-shadow: none;
 }
