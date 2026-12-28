@@ -20,6 +20,8 @@ was entered. The Pilot ID is stored on this computer only and can be deleted wit
 This widget is not made, endorsed or supported by Navigraph. SimBrief is a registered trademark of Navigraph. The flight plans are
 Copyright © SimBrief / Navigraph.
 
+All functions are described in the [manual](docs/MANUAL.md). The package contains it as a PDF in the folder `Documentation`.
+
 Planned or possible improvements are listed in [IDEAS.md](IDEAS.md).
 
 ## License

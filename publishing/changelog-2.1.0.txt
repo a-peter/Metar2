@@ -1,0 +1,18 @@
+METAR2 FOR FLOW PRO - VERSION 2.1.0
+Changes since version 2.0.1
+
+NEW
+- Tab with the forecast (TAF): divided into periods and explained in plain text, with the flight category of each period
+- Tab with your latest SimBrief flight plan in short form. You only enter your Pilot ID once.
+- Buttons in the flight plan load METAR and TAF of departure, destination and alternate, with the flight category next to them
+- The planned runway is marked on the map, the time of arrival in the TAF of the destination
+- Warning when the planned departure was more than two hours ago
+- New commands in the Otto search bar: "m2 sb" loads the flight plan, "m2 id 123456" saves the Pilot ID
+- Manual as a PDF in the folder "Documentation" of the package
+
+GOOD TO KNOW
+- The widget only connects to the internet (simbrief.com) if you enter a Pilot ID. All weather data still comes from the simulator.
+- SimBrief is a registered trademark of Navigraph. The widget is not made, endorsed or supported by Navigraph.
+
+WHEN UPDATING
+- Delete the folder of the old version from your Community folder, then unzip the new one. Your settings are kept.

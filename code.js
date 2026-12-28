@@ -1,5 +1,5 @@
 // Shown in the widget. The release build replaces it with the version of the Git tag.
-const VERSION = '2.0.1';
+const VERSION = '2.1.0';
 // Author: Ape42
 // Description: Metar2 widget for Flow Pro - displays METAR information for a given ICAO code including wind and cloud diagram.
 // Usage: Type "metar2 &lt;ICAO&gt;" in Flow Pro search to get METAR information for the given ICAO code.

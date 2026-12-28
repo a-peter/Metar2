@@ -4,6 +4,8 @@ Check out http://www.parallel42.com/helloflow
 
 DISCLAIMER: You are using user-created content. Parallel 42 is not responsible for distributing or maintaining this widget. Please install at your own risk and practice common sense when vetting the source.
 
+MANUAL: see the folder "Documentation".
+
 INSTALLATION:
 
 0: QUIT MSFS 2020.

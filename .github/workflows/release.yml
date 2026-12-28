@@ -19,8 +19,18 @@ jobs:
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Build package
         run: node .github/scripts/build.js "${{ steps.version.outputs.VERSION }}"
+
+      - name: Convert the manual to PDF
+        run: |
+          node .github/scripts/manual.mjs docs/MANUAL.md \
+              "dist/p42-util-flow-ape42_3060-metar2/Documentation/Metar2 Manual.pdf" "${{ steps.version.outputs.VERSION }}"
 
       - name: Zip package
         run: |
@@ -33,4 +43,5 @@ jobs:
         with:
           name: "Metar2 ${{ steps.version.outputs.VERSION }}"
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: "p42-util-flow-ape42_3060-metar2-${{ steps.version.outputs.VERSION }}.zip"
